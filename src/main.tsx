@@ -1,8 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-// Substituta da Calibri em aparelhos sem a fonte (Linux, celulares).
-import '@fontsource/carlito/400.css'
-import '@fontsource/carlito/700.css'
+// Gabarito nos títulos e botões; Source Sans 3 no texto e nos dados.
+import '@fontsource-variable/gabarito'
+import '@fontsource-variable/source-sans-3'
 import './index.css'
 import { RouterProvider } from "react-router/dom"
 import { Avisos } from "./components/common/Avisos"

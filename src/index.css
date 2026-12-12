@@ -8,115 +8,387 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --color-container-neutral-raised: var(--container-neutral-raised);
-  --color-input-foreground: var(--input-foreground);
-  --color-input-placeholder: var(--input-placeholder);
-  --color-input-border: var(--input-border);
-  --color-input-border-focus: var(--input-border-focus);
-  --font-heading: var(--font-sans);
-  --font-sans: "Calibri", "Carlito", "Segoe UI", Arial, sans-serif;
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
+  --font-sans: "Source Sans 3 Variable", "Segoe UI", system-ui, sans-serif;
+  --font-heading: "Gabarito Variable", "Source Sans 3 Variable", system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-forte: var(--primary-forte);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-tinta: var(--tinta);
+  --color-azul: var(--azul);
+  --color-luz: var(--luz);
   --color-tone-sucesso: var(--tone-sucesso);
   --color-tone-sucesso-fundo: var(--tone-sucesso-fundo);
+  --color-tone-sucesso-ponto: var(--tone-sucesso-ponto);
   --color-tone-atencao: var(--tone-atencao);
   --color-tone-atencao-fundo: var(--tone-atencao-fundo);
+  --color-tone-atencao-ponto: var(--tone-atencao-ponto);
   --color-tone-perigo: var(--tone-perigo);
   --color-tone-perigo-fundo: var(--tone-perigo-fundo);
-  --color-tone-info: var(--tone-info);
-  --color-tone-info-fundo: var(--tone-info-fundo);
-  --color-tone-neutro: var(--tone-neutro);
-  --color-tone-neutro-fundo: var(--tone-neutro-fundo);
+  --color-tone-perigo-ponto: var(--tone-perigo-ponto);
   --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --color-foreground: var(--foreground);
-  --color-background: var(--background);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-2xl: calc(var(--radius) * 2);
+}
+
+/* Escala de texto: a Source Sans 3 é estreita, então um ponto acima do padrão
+   do Tailwind lê melhor e ocupa o mesmo espaço. */
+@theme {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.5;
+
+  /* Só o que flutua (menus, diálogos, avisos) tem sombra, na cor da tinta. */
+  --shadow-md: 0 1px 2px rgb(20 27 77 / 0.08), 0 8px 24px -6px rgb(20 27 77 / 0.16);
+  --shadow-lg: 0 2px 6px rgb(20 27 77 / 0.08), 0 24px 56px -12px rgb(20 27 77 / 0.32);
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-mola: linear(0, 0.32 8%, 0.86 19%, 1.1 29%, 1.14 35%, 1.06 48%, 0.99 62%, 0.988 72%, 1);
+  --default-transition-timing-function: var(--ease-out);
 }
 
 :root {
-  --input-foreground: #161616;
-  --input-placeholder: #6F6F6F;
-  --input-border: #85858A;
-  --input-border-focus: #3640F5;
-  --background: oklch(0.985 0.002 270);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --container-neutral-raised: #f4f4f5;
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.56 0.24 272);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.52 0.21 27.3);
-  /* Cores por significado, sempre junto de texto. Contraste mínimo de 5,8:1. */
-  --tone-sucesso: #0B6B2B;
-  --tone-sucesso-fundo: #E3F4E7;
-  --tone-atencao: #8A4B00;
-  --tone-atencao-fundo: #FDF0D5;
-  --tone-perigo: #B3141F;
-  --tone-perigo-fundo: #FDE7E8;
-  --tone-info: #3434C4;
-  --tone-info-fundo: #E9EAFD;
-  --tone-neutro: #4A4A50;
-  --tone-neutro-fundo: #EDEDF0;
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.56 0.18 272);
+  /* Duas tintas, as do logo da BBTS: azul e amarelo. O texto e os cinzas são
+     uma terceira, escura, usada inteira ou diluída no branco. */
+  --tinta: #141b4d;
+  --azul: #3f55f6;
+  --luz: #fdf429;
+
+  --background: #ffffff;
+  --foreground: var(--tinta);
+  --card: #ffffff;
+  --card-foreground: var(--tinta);
+  --popover: #ffffff;
+  --popover-foreground: var(--tinta);
+  --primary: var(--azul);
+  --primary-foreground: #ffffff;
+  --primary-forte: #2f43db;
+  --secondary: #ecedf1;
+  --secondary-foreground: var(--tinta);
+  --muted: #f3f4f7;
+  --muted-foreground: #5b5f82;
+  --accent: #f0f1fe;
+  --accent-foreground: var(--tinta);
+  --destructive: #c81e2c;
+  --border: #dedfe6;
+  /* Limite de campos e de estrelas apagadas: 3,3:1 sobre o branco. */
+  --input: #8a8da6;
+  --ring: var(--azul);
+
+  /* Cores por significado, sempre junto de texto: texto, fundo e ponto. */
+  --tone-sucesso: #0b6b2b;
+  --tone-sucesso-fundo: #e6f5ea;
+  --tone-sucesso-ponto: #17874a;
+  --tone-atencao: #7a4300;
+  --tone-atencao-fundo: #fff3d6;
+  --tone-atencao-ponto: #c97a00;
+  --tone-perigo: #b3141f;
+  --tone-perigo-fundo: #fdeced;
+  --tone-perigo-ponto: #d62839;
+
   /* Gráficos de série única (barras do Dashboard). */
-  --chart-1: var(--primary);
+  --chart-1: var(--azul);
   --radius: 0.625rem;
-  --sidebar: oklch(1 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.56 0.24 272);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.96 0.02 272);
-  --sidebar-accent-foreground: oklch(0.45 0.22 272);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+
+  --sidebar: #f6f6f9;
+  --sidebar-foreground: #434971;
+  --sidebar-primary: var(--azul);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eaebf1;
+  --sidebar-accent-foreground: var(--tinta);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--azul);
+}
+
+/* O logo tem duas versões: azul no branco e amarelo no azul. O que estiver sob
+   `data-tom="azul"` segue a segunda: botões e estrelas acesas ficam amarelos. */
+[data-tom="azul"] {
+  --background: var(--azul);
+  --foreground: #ffffff;
+  /* Realces escurecem o azul: clareá-lo tiraria contraste do texto branco. */
+  --secondary: #2f43db;
+  --secondary-foreground: #ffffff;
+  --muted: #2f43db;
+  --muted-foreground: #ffffff;
+  --accent: #2f43db;
+  --accent-foreground: #ffffff;
+  --primary: var(--luz);
+  --primary-foreground: var(--tinta);
+  --primary-forte: #fff870;
+  --border: rgb(255 255 255 / 0.42);
+  --input: rgb(255 255 255 / 0.72);
+  --ring: var(--luz);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
-  }
-  body {
-    @apply bg-background text-foreground;
+    @apply border-border;
   }
   html {
     @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-sm text-foreground antialiased;
+  }
+  /* Um só foco visível em todo o sistema. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  ::selection {
+    background: var(--luz);
+    color: var(--tinta);
+  }
+}
+
+/* Títulos. Não usam o prefixo `text-` porque o `cn` os trocaria por uma cor. */
+@utility titulo-pagina {
+  font-family: var(--font-heading);
+  font-size: clamp(1.875rem, 1.45rem + 1.6vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+}
+@utility titulo-secao {
+  font-family: var(--font-heading);
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+@utility titulo-item {
+  font-family: var(--font-heading);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* Largura e margens do conteúdo, iguais no cabeçalho, no campo azul e nas páginas. */
+@utility miolo {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 88rem;
+  padding-inline: 1rem;
+  @variant sm {
+    padding-inline: 1.5rem;
+  }
+  @variant lg {
+    padding-inline: 2.5rem;
+  }
+}
+
+/* Linha sob cada célula. Nas pontas ela para antes do recuo, onde só o realce passa. */
+@utility linha-de-tabela {
+  --cor-da-linha: var(--border);
+  background-image: linear-gradient(var(--cor-da-linha), var(--cor-da-linha));
+  background-position: bottom;
+  background-repeat: no-repeat;
+  background-size: 100% 1px;
+  &:first-child {
+    background-position: bottom right;
+    background-size: calc(100% - 0.75rem) 1px;
+  }
+  &:last-child {
+    background-position: bottom left;
+    background-size: calc(100% - 0.75rem) 1px;
+  }
+}
+
+/* ---------- Movimento */
+
+/* Uma estrela acende: cresce do centro e assenta. O tamanho final é do elemento. */
+@utility acender {
+  animation: acender 0.7s var(--ease-mola) backwards;
+}
+@keyframes acender {
+  from {
+    scale: 0;
+  }
+}
+
+/* As três acendem em sequência, sem parar, enquanto algo carrega. */
+@utility piscar {
+  animation: piscar 1.5s ease-in-out infinite both;
+}
+@keyframes piscar {
+  0%,
+  70%,
+  100% {
+    scale: 0.25;
+    opacity: 0.5;
+  }
+  30% {
+    scale: 1;
+    opacity: 1;
+  }
+}
+
+/* A estrela do próximo passo chama a atenção com um anel que se abre. */
+@utility chamar {
+  animation: chamar 2.4s var(--ease-out) infinite;
+}
+@keyframes chamar {
+  from {
+    scale: 1;
+    opacity: 0.9;
+  }
+  70%,
+  to {
+    scale: 1.55;
+    opacity: 0;
+  }
+}
+
+/* Linha entre estrelas. O traço precisa de pathLength="1". */
+@utility tracar {
+  stroke-dasharray: 1;
+  animation: tracar 0.8s var(--ease-out) backwards;
+}
+@keyframes tracar {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* Na Ajuda, o caminho do ativo acende conforme a pessoa lê: cada parte completa
+   ao cruzar uma linha a 60% da altura da tela. Sem suporte, já aparece aceso. */
+@utility acender-ao-rolar {
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: acender linear backwards;
+      animation-timeline: view(block 0% 40%);
+      animation-range: entry-crossing 0% entry-crossing 100%;
+    }
+  }
+}
+@utility riscar-ao-rolar {
+  transform-origin: top;
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: riscar linear backwards;
+      animation-timeline: view(block 0% 40%);
+      animation-range: entry-crossing 0% entry-crossing 100%;
+    }
+  }
+}
+@keyframes riscar {
+  from {
+    scale: 1 0;
+  }
+}
+
+/* Barra de gráfico: cresce a partir do zero. */
+@utility crescer {
+  transform-origin: left;
+  animation: crescer 0.6s var(--ease-out) backwards;
+}
+@keyframes crescer {
+  from {
+    scale: 0 1;
+  }
+}
+
+/* Espera curta antes de mostrar o carregamento: resposta rápida não pisca. */
+@utility aguardar {
+  animation:
+    surgir 0.2s ease-out 0.15s backwards,
+    respirar 1.6s ease-in-out 0.35s infinite;
+}
+@utility surgir {
+  animation: surgir 0.2s ease-out backwards;
+}
+@keyframes surgir {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes respirar {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* Troca de página: a nova surge por cima da anterior, sem passar por um vazio.
+   O nome do ativo é a exceção: viaja da lista até o título. */
+::view-transition-old(root),
+::view-transition-old(cabecalho) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root),
+::view-transition-new(cabecalho) {
+  animation: surgir 0.22s ease-out both;
+  mix-blend-mode: normal;
+}
+/* O menu não participa: o marcador do item aberto desliza por conta própria. */
+::view-transition-old(menu) {
+  display: none;
+}
+::view-transition-new(menu) {
+  animation: none;
+}
+::view-transition-group(*) {
+  animation-duration: 0.38s;
+  animation-timing-function: var(--ease-out);
+}
+/* Nome de ativo sem par na outra página: segue a página em que está. */
+::view-transition-old(*):only-child {
+  display: none;
+}
+::view-transition-new(*):only-child {
+  animation: surgir 0.22s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }
