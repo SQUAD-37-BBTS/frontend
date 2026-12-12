@@ -7,18 +7,22 @@ import {
   useState,
   type ReactNode,
 } from "react"
+import { isAxiosError } from "axios"
 import { api } from "@/services/api"
 import { authStorage, SESSAO_EXPIRADA, type Tokens } from "@/services/authStorage"
 import { endpoints } from "@/services/endpoints"
 import type { Usuario } from "@/types"
 
-type Status = "carregando" | "autenticado" | "anonimo"
+/** "indisponivel": há uma sessão salva, mas o servidor não respondeu para confirmá-la. */
+type Status = "carregando" | "autenticado" | "anonimo" | "indisponivel"
 
 interface AuthContextValue {
   usuario: Usuario | null
   status: Status
   login: (email: string, senha: string) => Promise<void>
   logout: () => Promise<void>
+  /** Relê os dados da pessoa e tenta de novo uma sessão "indisponivel". */
+  recarregarUsuario: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -29,22 +33,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     authStorage.accessToken() || authStorage.refreshToken() ? "carregando" : "anonimo",
   )
 
-  // Restaura a sessão ao abrir o app (o interceptor renova o token se preciso).
+  // O interceptor renova o token de acesso, se preciso.
+  const carregarUsuario = useCallback(
+    () =>
+      api
+        .get<Usuario>(endpoints.me)
+        .then(({ data }) => {
+          setUsuario(data)
+          setStatus("autenticado")
+        })
+        .catch((erro) => {
+          // Só a recusa do servidor encerra a sessão; falha passageira, não.
+          if (isAxiosError(erro) && erro.response?.status === 401) {
+            authStorage.limpar()
+            setUsuario(null)
+            setStatus("anonimo")
+          } else {
+            setStatus((s) => (s === "autenticado" ? s : "indisponivel"))
+          }
+        }),
+    [],
+  )
+
+  // Restaura a sessão ao abrir o app.
   useEffect(() => {
-    if (status !== "carregando") return
-    api
-      .get<Usuario>(endpoints.me)
-      .then(({ data }) => {
-        setUsuario(data)
-        setStatus("autenticado")
-      })
-      .catch(() => {
-        authStorage.limpar()
-        setStatus("anonimo")
-      })
+    if (status === "carregando") void carregarUsuario()
     // Só na montagem: depois disso o status muda por login/logout.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  const recarregarUsuario = useCallback(async () => {
+    setStatus((s) => (s === "indisponivel" ? "carregando" : s))
+    await carregarUsuario()
+  }, [carregarUsuario])
 
   // Sessão que não pôde ser renovada: volta ao login sem recarregar a página.
   useEffect(() => {
@@ -85,8 +106,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ usuario, status, login, logout }),
-    [usuario, status, login, logout],
+    () => ({ usuario, status, login, logout, recarregarUsuario }),
+    [usuario, status, login, logout, recarregarUsuario],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

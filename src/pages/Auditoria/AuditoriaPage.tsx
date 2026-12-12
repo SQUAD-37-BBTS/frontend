@@ -1,22 +1,59 @@
+import { useState } from "react"
+import { X } from "lucide-react"
+import { Link } from "react-router"
+import { BuscaField } from "@/components/common/BuscaField"
 import { DataTable, type Column } from "@/components/common/DataTable"
-import { ErroBanner } from "@/components/common/ErroBanner"
 import { PageHeader } from "@/components/common/PageHeader"
-import { Paginacao } from "@/components/common/Paginacao"
+import { SelectField } from "@/components/common/SelectField"
+import { TextoField } from "@/components/common/TextoField"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { useListaPaginada } from "@/hooks/use-lista-paginada"
 import { formatarData } from "@/lib/ativos"
+import { nomeDoRegistro, opcoesTabela, operacaoDe, tabelaLabel } from "@/lib/auditoria"
 import { listarAuditoria } from "@/services/adminService"
+import { fontePessoas } from "@/services/opcoes"
 import type { LogAuditoria } from "@/types"
+import { AlteracaoDialog } from "./AlteracaoDialog"
+
+const FILTROS = ["tabela", "usuario_id", "de", "ate"] as const
+
+const operacaoVariant = { Criação: "sucesso", Alteração: "info", Remoção: "perigo" } as const
 
 const columns: Column<LogAuditoria>[] = [
-  { id: "data", header: "Data", cell: (l) => formatarData(l.data_alteracao) },
+  {
+    id: "registro",
+    header: "Registro",
+    cell: (l) =>
+      l.ativo ? (
+        <Link to={`/catalogo-ativos/${l.ativo.id}`} className="font-medium hover:underline">
+          {l.ativo.nome}
+        </Link>
+      ) : (
+        <span className="font-medium">{nomeDoRegistro(l)}</span>
+      ),
+  },
+  {
+    id: "operacao",
+    header: "Operação",
+    cell: (l) => <Badge variant={operacaoVariant[operacaoDe(l)]}>{operacaoDe(l)}</Badge>,
+  },
+  {
+    id: "tabela",
+    header: "Tipo",
+    cell: (l) => tabelaLabel[l.tabela_afetada] ?? l.tabela_afetada,
+  },
   { id: "usuario", header: "Usuário", cell: (l) => l.pessoa.nome },
-  { id: "tabela", header: "Tabela", cell: (l) => <Badge variant="secondary">{l.tabela_afetada}</Badge> },
-  { id: "motivo", header: "Motivo", cell: (l) => l.motivo ?? "—" },
+  { id: "data", header: "Data", cell: (l) => formatarData(l.data_alteracao) },
 ]
 
 export default function AuditoriaPage() {
-  const lista = useListaPaginada<LogAuditoria>(listarAuditoria, "carregar a auditoria", 50)
+  const lista = useListaPaginada(listarAuditoria, "carregar a auditoria", {
+    limite: 50,
+    filtros: FILTROS,
+  })
+  const { filtros, setFiltros } = lista
+  const [aberto, setAberto] = useState<LogAuditoria | null>(null)
 
   return (
     <>
@@ -25,27 +62,70 @@ export default function AuditoriaPage() {
         description="Registro de quem alterou o quê e quando. Visível apenas para Admins."
       />
 
-      {lista.erro && <ErroBanner mensagem={lista.erro} onRetry={lista.recarregar} />}
-
       <DataTable
-        data={lista.resultado?.dados ?? []}
-        total={lista.resultado?.total}
+        lista={lista}
         columns={columns}
         getRowId={(l) => l.id}
-        searchPlaceholder="Filtrar por tabela (ex.: ativo, decisao)..."
-        searchValue={lista.busca}
-        onSearchChange={lista.setBusca}
-        emptyTitle={lista.carregando ? "Carregando registros..." : "Nenhum registro encontrado"}
-        emptyDescription={lista.carregando ? undefined : "Ajuste o filtro de tabela."}
+        filtros={
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <SelectField
+              id="filtro-tabela"
+              label="Tipo de registro"
+              options={opcoesTabela}
+              value={filtros.tabela ?? ""}
+              onChange={(v) => setFiltros({ tabela: v })}
+              opcaoVazia="Todos"
+            />
+            <BuscaField
+              id="filtro-usuario"
+              label="Usuário"
+              fonte={fontePessoas}
+              value={filtros.usuario_id ?? ""}
+              onChange={(v) => setFiltros({ usuario_id: v })}
+              placeholder="Todos"
+            />
+            <TextoField
+              id="filtro-de"
+              label="De"
+              type="date"
+              max={filtros.ate}
+              value={filtros.de ?? ""}
+              onChange={(v) => setFiltros({ de: v })}
+            />
+            <TextoField
+              id="filtro-ate"
+              label="Até"
+              type="date"
+              min={filtros.de}
+              value={filtros.ate ?? ""}
+              onChange={(v) => setFiltros({ ate: v })}
+            />
+            {lista.filtrando && (
+              <Button
+                variant="ghost"
+                className="justify-self-start"
+                onClick={() => setFiltros({ tabela: "", usuario_id: "", de: "", ate: "" })}
+              >
+                <X /> Limpar filtros
+              </Button>
+            )}
+          </div>
+        }
+        acoes={(l) => (
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={`Ver detalhes de ${nomeDoRegistro(l)}`}
+            onClick={() => setAberto(l)}
+          >
+            Ver detalhes
+          </Button>
+        )}
+        emptyTitle="Nenhum registro encontrado"
+        emptyDescription={lista.filtrando ? "Ajuste os filtros." : undefined}
       />
 
-      <Paginacao
-        pagina={lista.pagina}
-        limite={lista.limite}
-        total={lista.resultado?.total ?? 0}
-        desabilitado={lista.carregando}
-        onChange={lista.setPagina}
-      />
+      <AlteracaoDialog log={aberto} onFechar={() => setAberto(null)} />
     </>
   )
 }

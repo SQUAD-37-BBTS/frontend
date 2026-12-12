@@ -1,41 +1,99 @@
+import type { ComponentType } from "react"
 import { createBrowserRouter } from "react-router"
 import { AdminRoute } from "@/components/auth/AdminRoute"
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute"
+import { ErroDeRota } from "@/components/common/ErroDeRota"
+import { TelaDeCarregamento } from "@/components/common/TelaDeCarregamento"
 import { AppLayout } from "@/components/layout/AppLayout"
-import AjudaPage from "@/pages/Ajuda/AjudaPage"
-import AtivoDetalhePage from "@/pages/CatalogoAtivos/AtivoDetalhePage"
-import AuditoriaPage from "@/pages/Auditoria/AuditoriaPage"
-import CatalogoAtivosPage from "@/pages/CatalogoAtivos/CatalogoAtivosPage"
-import DashboardPage from "@/pages/Dashboard/DashboardPage"
-import LoginPage from "@/pages/Login/LoginPage"
-import DominiosPage from "@/pages/Dominios/DominiosPage"
 import NotFound from "@/pages/NotFound"
-import ResponsaveisPage from "@/pages/Responsaveis/ResponsaveisPage"
+
+/** Baixa o código da página só quando ela é aberta. */
+const pagina = (importar: () => Promise<{ default: ComponentType }>) => ({
+  lazy: async () => ({ Component: (await importar()).default }),
+})
 
 export const router = createBrowserRouter([
-  { path: "/login", element: <LoginPage /> },
   {
-    element: <ProtectedRoute />,
+    HydrateFallback: TelaDeCarregamento,
+    ErrorBoundary: ErroDeRota,
     children: [
+      { path: "/login", ...pagina(() => import("@/pages/Login/LoginPage")) },
       {
-        path: "/",
-        element: <AppLayout />,
+        element: <ProtectedRoute />,
         children: [
-          { index: true, element: <DashboardPage />, handle: { title: "Dashboard" } },
-          { path: "catalogo-ativos", element: <CatalogoAtivosPage />, handle: { title: "Catálogo de Ativos" } },
-          { path: "catalogo-ativos/:id", element: <AtivoDetalhePage />, handle: { title: "Detalhe do ativo" } },
-          { path: "responsaveis", element: <ResponsaveisPage />, handle: { title: "Responsáveis" } },
-          { path: "ajuda", element: <AjudaPage />, handle: { title: "Ajuda" } },
           {
-            element: <AdminRoute />,
+            path: "/",
+            element: <AppLayout />,
             children: [
-              { path: "dominios", element: <DominiosPage />, handle: { title: "Domínios" } },
-              { path: "auditoria", element: <AuditoriaPage />, handle: { title: "Auditoria" } },
+              {
+                // Falha em uma página não derruba o menu.
+                ErrorBoundary: ErroDeRota,
+                children: [
+                  {
+                    index: true,
+                    ...pagina(() => import("@/pages/Dashboard/DashboardPage")),
+                    handle: { title: "Dashboard" },
+                  },
+                  {
+                    path: "catalogo-ativos",
+                    handle: { title: "Catálogo de ativos" },
+                    children: [
+                      {
+                        index: true,
+                        ...pagina(() => import("@/pages/CatalogoAtivos/CatalogoAtivosPage")),
+                      },
+                      {
+                        path: ":id",
+                        ...pagina(() => import("@/pages/CatalogoAtivos/AtivoDetalhePage")),
+                        // Trocado pelo nome do ativo quando ele carrega.
+                        handle: { title: "Detalhe do ativo" },
+                      },
+                    ],
+                  },
+                  {
+                    path: "responsaveis",
+                    ...pagina(() => import("@/pages/Responsaveis/ResponsaveisPage")),
+                    handle: { title: "Responsáveis" },
+                  },
+                  {
+                    path: "minha-conta",
+                    ...pagina(() => import("@/pages/MinhaConta/MinhaContaPage")),
+                    handle: { title: "Minha conta" },
+                  },
+                  {
+                    path: "ajuda",
+                    ...pagina(() => import("@/pages/Ajuda/AjudaPage")),
+                    handle: { title: "Ajuda" },
+                  },
+                  {
+                    element: <AdminRoute />,
+                    children: [
+                      {
+                        path: "dominios",
+                        ...pagina(() => import("@/pages/Dominios/DominiosPage")),
+                        handle: { title: "Domínios" },
+                      },
+                      {
+                        path: "modelos-tecnologias",
+                        ...pagina(
+                          () => import("@/pages/ModelosTecnologias/ModelosTecnologiasPage"),
+                        ),
+                        handle: { title: "Modelos e tecnologias" },
+                      },
+                      {
+                        path: "auditoria",
+                        ...pagina(() => import("@/pages/Auditoria/AuditoriaPage")),
+                        handle: { title: "Auditoria" },
+                      },
+                    ],
+                  },
+                ],
+              },
             ],
           },
         ],
       },
+      { path: "*", element: <NotFound /> },
     ],
   },
-  { path: "*", element: <NotFound /> },
 ])

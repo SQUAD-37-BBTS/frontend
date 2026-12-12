@@ -1,8 +1,9 @@
-import { Field, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import {
   Select,
   SelectContent,
   SelectItem,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
@@ -21,6 +22,9 @@ interface SelectFieldProps {
   required?: boolean
   placeholder?: string
   disabled?: boolean
+  descricao?: string
+  /** Nome da opção que desfaz a escolha (ex.: "Não respondido"). Sem ela, o campo não volta a vazio. */
+  opcaoVazia?: string
 }
 
 export function SelectField({
@@ -30,8 +34,10 @@ export function SelectField({
   value,
   onChange,
   required,
-  placeholder = "Selecione",
+  opcaoVazia,
+  placeholder = opcaoVazia ?? "Selecione",
   disabled,
+  descricao,
 }: SelectFieldProps) {
   return (
     <Field>
@@ -49,6 +55,14 @@ export function SelectField({
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
+          {opcaoVazia && value && (
+            <>
+              <SelectItem value={null} className="text-muted-foreground">
+                {opcaoVazia}
+              </SelectItem>
+              <SelectSeparator />
+            </>
+          )}
           {options.map((option) => (
             <SelectItem key={option.value} value={option.value}>
               {option.label}
@@ -56,6 +70,7 @@ export function SelectField({
           ))}
         </SelectContent>
       </Select>
+      {descricao && <FieldDescription className="text-xs">{descricao}</FieldDescription>}
     </Field>
   )
 }

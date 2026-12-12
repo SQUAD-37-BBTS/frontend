@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import { Link, useMatches } from "react-router";
-import { Bell, ChevronsUpDown, LogOut, Settings } from "lucide-react";
+import { ChevronsUpDown, LogOut, UserRound } from "lucide-react";
 import logoSvg from "@/assets/bbts-logo.svg";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -23,12 +23,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { useTituloDaAba } from "@/hooks/use-titulo";
+import { PendenciasMenu } from "./PendenciasMenu";
 
 export interface RouteHandle {
   title?: string;
 }
 
-export function AppHeader() {
+/** `titulo` substitui o nome da página quando ele depende dos dados. */
+export function AppHeader({ titulo }: { titulo: string | null }) {
   const { usuario, logout } = useAuth();
   const nome = usuario?.nome ?? "Usuário";
   const crumbs = useMatches()
@@ -39,28 +42,31 @@ export function AppHeader() {
     .filter(
       (crumb): crumb is { pathname: string; title: string } => !!crumb.title,
     );
+  if (titulo && crumbs.length) {
+    crumbs[crumbs.length - 1] = { ...crumbs[crumbs.length - 1], title: titulo };
+  }
+  useTituloDaAba(crumbs.at(-1)?.title);
 
   return (
     <header className="sticky top-0 z-30 flex h-14 w-full shrink-0 items-center gap-3 bg-primary px-4 text-primary-foreground shadow-sm">
       <SidebarTrigger className="-ml-1 hover:bg-white/15 hover:text-primary-foreground" />
 
-      <Link to="/" className="flex items-center gap-2.5">
+      <Link to="/" className="flex shrink-0 items-center gap-2.5">
         <img src={logoSvg} alt="BBTS" className="h-6 w-auto" />
         <span className="text-lg font-semibold tracking-tight text-primary-foreground">
           Orion
         </span>
       </Link>
 
-      <Breadcrumb className="ml-2 flex min-w-0 items-center sm:ml-6">
+      {/* No celular o título da página, logo abaixo, já diz onde a pessoa está. */}
+      <Breadcrumb className="ml-6 hidden min-w-0 items-center sm:flex">
         <BreadcrumbList className="flex-nowrap leading-none text-primary-foreground/70">
           {crumbs.map((crumb, index) => (
             <Fragment key={crumb.pathname}>
-              {index > 0 && <BreadcrumbSeparator className="hidden sm:block" />}
+              {index > 0 && <BreadcrumbSeparator />}
               <BreadcrumbItem
                 className={
-                  index === crumbs.length - 1
-                    ? "min-w-0"
-                    : "hidden sm:inline-flex"
+                  index === crumbs.length - 1 ? "min-w-0" : "shrink-0"
                 }
               >
                 {index === crumbs.length - 1 ? (
@@ -81,15 +87,8 @@ export function AppHeader() {
         </BreadcrumbList>
       </Breadcrumb>
 
-      <div className="ml-auto flex items-center gap-1">
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Notificações"
-          className="hover:bg-white/15 hover:text-primary-foreground"
-        >
-          <Bell />
-        </Button>
+      <div className="ml-auto flex shrink-0 items-center gap-1">
+        <PendenciasMenu />
 
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -116,8 +115,8 @@ export function AppHeader() {
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>
-              <Settings /> Configurações
+            <DropdownMenuItem render={<Link to="/minha-conta" />}>
+              <UserRound /> Minha conta
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => void logout()}>
               <LogOut /> Sair

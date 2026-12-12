@@ -8,7 +8,7 @@ export function ErroBanner({ mensagem, onRetry }: { mensagem: string; onRetry?: 
     >
       <span>{mensagem}</span>
       {onRetry && (
-        <Button variant="outline" size="sm" onClick={onRetry}>
+        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
           Tentar novamente
         </Button>
       )}

@@ -4,13 +4,13 @@ import { Navigate, useLocation } from "react-router";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 
 import logoSvg from "@/assets/bbts-logo-v2.svg";
-import logoLoading from "@/assets/icon-bb.svg"
-import bgLogin from "@/assets/bgLogin.jpg";
+import bgLogin from "@/assets/bgLogin.webp";
 
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
+import { useTituloDaAba } from "@/hooks/use-titulo";
 
 function mensagemDeErro(erro: unknown) {
   if (!isAxiosError(erro) || !erro.response) {
@@ -34,9 +34,12 @@ function mensagemDeErro(erro: unknown) {
 export default function LoginPage() {
   const { status, login } = useAuth();
   const location = useLocation();
-  const destino =
-    (location.state as { from?: { pathname: string } } | null)?.from
-      ?.pathname ?? "/";
+  // Volta para onde a pessoa estava, com os filtros e a aba que estavam no endereço.
+  const origem = (
+    location.state as { from?: { pathname: string; search: string } } | null
+  )?.from;
+  const destino = origem ? `${origem.pathname}${origem.search}` : "/";
+  useTituloDaAba("Entrar");
 
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
@@ -45,17 +48,6 @@ export default function LoginPage() {
   const [erro, setErro] = useState<string | null>(null);
 
   if (status === "autenticado") return <Navigate to={destino} replace />;
-
-  if (enviando) {
-    return (
-      <div className="flex min-h-svh flex-col items-center justify-center gap-4 bg-white">
-        <img src={logoLoading} alt="BBTS Orion" className="h-[72px] w-auto" />
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="size-8 animate-spin text-primary" />
-        </div>
-      </div>
-    );
-  }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -80,9 +72,9 @@ export default function LoginPage() {
               alt="BBTS Orion"
               className="w-[90px] sm:w-[140px] h-auto object-contain mb-5 sm:mb-8"
             />
-            <h2 className="text-2xl sm:text-3xl lg:text-5xl text-primary font-bold tracking-tight">
-              Acesse sua Conta Orion
-            </h2>
+            <h1 className="text-2xl sm:text-3xl lg:text-5xl text-primary font-bold tracking-tight">
+              Acesse sua conta Orion
+            </h1>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5 w-full">
@@ -120,7 +112,7 @@ export default function LoginPage() {
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="absolute inset-y-0 right-0 hover:bg-transparent"
+                    className="absolute inset-y-0 right-1 my-auto hover:bg-transparent"
                     aria-label={
                       mostrarSenha ? "Ocultar senha" : "Mostrar senha"
                     }
@@ -148,11 +140,14 @@ export default function LoginPage() {
             <Button
               type="submit"
               disabled={enviando || !email || !senha}
-              className="w-full h-auto py-3.5 text-sm sm:text-base font-bold text-[#3D5AFF] bg-[#FDF429] uppercase hover:bg-[#e6dd25] flex items-center justify-center gap-2 transition-colors"
+              className="w-full h-auto py-3.5 text-sm sm:text-base font-bold text-[#2F49E6] bg-[#FDF429] uppercase hover:bg-[#e6dd25] flex items-center justify-center gap-2 transition-colors"
             >
               {enviando && <Loader2 className="animate-spin h-5 w-5" />}
               {enviando ? "Entrando..." : "Acessar a plataforma"}
             </Button>
+            <p className="text-center text-sm text-muted-foreground">
+              Esqueceu a senha? Fale com um Admin do Orion.
+            </p>
           </form>
         </div>
       </div>

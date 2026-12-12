@@ -1,5 +1,13 @@
 import { NavLink, useLocation } from "react-router"
-import { BarChart3, CircleHelp, FolderTree, LayoutDashboard, ScrollText, Users } from "lucide-react"
+import {
+  Blocks,
+  CircleHelp,
+  FolderTree,
+  LayoutDashboard,
+  Library,
+  ScrollText,
+  Users,
+} from "lucide-react"
 import { useAuth } from "@/contexts/AuthContext"
 import {
   Sidebar,
@@ -16,12 +24,13 @@ import {
 
 const principal = [
   { path: "/", label: "Dashboard", icon: LayoutDashboard },
-  { path: "/catalogo-ativos", label: "Catálogo de Ativos", icon: BarChart3 },
+  { path: "/catalogo-ativos", label: "Catálogo de ativos", icon: Library },
   { path: "/responsaveis", label: "Responsáveis", icon: Users },
 ]
 
 const administracao = [
   { path: "/dominios", label: "Domínios", icon: FolderTree },
+  { path: "/modelos-tecnologias", label: "Modelos e tecnologias", icon: Blocks },
   { path: "/auditoria", label: "Auditoria", icon: ScrollText },
 ]
 

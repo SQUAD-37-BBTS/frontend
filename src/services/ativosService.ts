@@ -7,10 +7,8 @@ import type {
   Contextualizacao,
   Criticidade,
   Decisao,
-  Dominio,
-  ModeloFundacional,
+  Enquadramento,
   Pagina,
-  PessoaResumo,
   RecomendacaoGovernanca,
   RespostaSugestaoIa,
   ResultadoDecisao,
@@ -24,7 +22,14 @@ export interface FiltrosAtivos {
   limite?: number
   busca?: string
   situacao?: SituacaoAtivo
+  criticidade?: Criticidade
   dominio_id?: string
+  pessoa_id?: string
+  tipo_papel?: TipoPapel
+  trilha?: string
+  usa_cloud?: boolean
+  sem_owner?: boolean
+  sem_questionario?: true
 }
 
 export interface NovoAtivo {
@@ -35,6 +40,17 @@ export interface NovoAtivo {
   objetivo?: string
   criticidade?: Criticidade
   usa_cloud?: boolean
+}
+
+/** Na edição, `null` apaga o valor de um campo opcional. */
+export interface EdicaoAtivo {
+  nome: string
+  tipo_componente: string
+  dominio_id: string
+  descricao: string | null
+  objetivo: string | null
+  criticidade: Criticidade | null
+  usa_cloud: boolean
 }
 
 export interface NovaDecisao {
@@ -51,21 +67,23 @@ export const listarAtivos = (filtros: FiltrosAtivos, signal?: AbortSignal) =>
 export const criarAtivo = (ativo: NovoAtivo) =>
   api.post<Ativo>(endpoints.ativos, ativo).then((r) => r.data)
 
+export const editarAtivo = (id: string, ativo: EdicaoAtivo) =>
+  api.patch<Ativo>(endpoints.ativoPorId(id), ativo).then((r) => r.data)
+
+/** Definitivo: a API não permite reativar nem alterar um ativo descontinuado. */
+export const descontinuarAtivo = (id: string) =>
+  api.patch(endpoints.ativoPorId(id), { situacao: "Descontinuado" })
+
+/** Só Admin, e só para ativos sem decisões registradas (409 caso contrário). */
+export const excluirAtivo = (id: string) => api.delete(endpoints.ativoPorId(id))
+
 export const adicionarPapel = (ativoId: string, pessoa_id: string, tipo_papel: TipoPapel) =>
   api.post(endpoints.papeisDoAtivo(ativoId), { pessoa_id, tipo_papel })
 
-export const listarDominios = () =>
+export const obterResumo = (dominio_id?: string, signal?: AbortSignal) =>
   api
-    .get<Pagina<Dominio>>(endpoints.dominios, { params: { limite: 100 } })
-    .then((r) => r.data.dados)
-
-export const listarPessoasAtivas = () =>
-  api
-    .get<Pagina<PessoaResumo>>(endpoints.pessoas, { params: { limite: 100, ativo: true } })
-    .then((r) => r.data.dados)
-
-export const obterResumo = (signal?: AbortSignal) =>
-  api.get<ResumoDashboard>(endpoints.dashboard, { signal }).then((r) => r.data)
+    .get<ResumoDashboard>(endpoints.dashboard, { params: { dominio_id }, signal })
+    .then((r) => r.data)
 
 // ---------- Detalhe do ativo
 
@@ -88,8 +106,14 @@ export const buscarContextualizacao = (id: string) =>
 export const salvarContextualizacao = (id: string, respostas: Record<string, unknown>) =>
   api.put<Contextualizacao>(endpoints.contextualizacao(id), { respostas }).then((r) => r.data)
 
-export const listarDecisoes = (id: string) =>
-  api.get<Decisao[]>(endpoints.decisoes(id)).then((r) => r.data)
+/** Trilha de governança, definida manualmente por um Admin. */
+export const salvarEnquadramento = (
+  id: string,
+  dados: { trilha_governanca: string; explicacao_enquadramento: string },
+) => api.put<Enquadramento>(endpoints.enquadramento(id), dados).then((r) => r.data)
+
+export const listarDecisoes = (id: string, signal?: AbortSignal) =>
+  api.get<Decisao[]>(endpoints.decisoes(id), { signal }).then((r) => r.data)
 
 export const registrarDecisao = (id: string, decisao: NovaDecisao) =>
   api.post<Decisao>(endpoints.decisoes(id), decisao).then((r) => r.data)
@@ -103,37 +127,3 @@ export const buscarRecomendacao = (id: string) =>
 
 export const responderRecomendacao = (id: string, acao: "Aceitar" | "Rejeitar", justificativa: string) =>
   api.post<Decisao>(endpoints.recomendacao(id), { acao, justificativa }).then((r) => r.data)
-
-export const listarModelos = () =>
-  api
-    .get<Pagina<ModeloFundacional>>(endpoints.modelos, { params: { limite: 100 } })
-    .then((r) => r.data.dados)
-
-/** Mensagem amigável para falhas da API (nunca expõe detalhes internos). */
-export function mensagemDeErroApi(erro: unknown, acao = "concluir a operação") {
-  if (!isAxiosError(erro) || !erro.response) {
-    return "Não foi possível conectar ao servidor. Tente novamente."
-  }
-  // 403 e 409 trazem regras de negócio em português (ex.: "Requer o papel Owner").
-  const msg = (erro.response.data as { message?: unknown } | undefined)?.message
-  if ([403, 409, 422].includes(erro.response.status) && typeof msg === "string") {
-    return msg
-  }
-  switch (erro.response.status) {
-    case 400:
-      return "Dados inválidos. Revise os campos e tente novamente."
-    case 403:
-      return "Você não tem permissão para esta ação."
-    case 404:
-      return "Registro não encontrado."
-    case 409:
-      return "Conflito: o registro já existe ou a operação não é permitida no estado atual."
-    case 429:
-      return "Muitas requisições. Aguarde um instante e tente novamente."
-    case 503:
-    case 504:
-      return "Serviço temporariamente indisponível. Tente novamente em instantes."
-    default:
-      return `Não foi possível ${acao}.`
-  }
-}

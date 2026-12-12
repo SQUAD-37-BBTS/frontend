@@ -1,19 +1,27 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { isAxiosError, isCancel } from "axios"
 import { Loader2, Save, Sparkles } from "lucide-react"
+import { Link } from "react-router"
+import { BuscaField } from "@/components/common/BuscaField"
 import { ErroBanner } from "@/components/common/ErroBanner"
 import { SelectField } from "@/components/common/SelectField"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { formatarData } from "@/lib/ativos"
+import { Skeleton } from "@/components/ui/skeleton"
+import { useAuth } from "@/contexts/AuthContext"
+import { useFormulario } from "@/hooks/use-formulario"
+import { formatarData, formatarDia, situacaoModeloLabel, situacaoModeloVariant } from "@/lib/ativos"
+import { avisar } from "@/lib/avisos"
+import { PERGUNTAS, type Chave } from "@/lib/questionario"
+import { buscarModelo } from "@/services/adminService"
 import {
   buscarContextualizacao,
-  listarModelos,
-  mensagemDeErroApi,
   salvarContextualizacao,
   sugerirComIa,
 } from "@/services/ativosService"
+import { mensagemDeErroApi } from "@/services/erros"
+import { fonteModelos } from "@/services/opcoes"
 import type { AtivoDetalhe, ModeloFundacional } from "@/types"
 
 const simNao = [
@@ -21,19 +29,9 @@ const simNao = [
   { value: "Nao", label: "Não" },
 ]
 
-// Chaves do JSON `respostas`. As quatro primeiras vêm da etapa 3 do pipeline
-// (entrega parcial, seção 3.5); as demais completam a caracterização de risco.
-const PERGUNTAS = [
-  { chave: "usa_ia", texto: "O ativo usa IA?" },
-  { chave: "usa_modelo_fundacional", texto: "Usa modelo fundacional?" },
-  { chave: "usa_dados_pessoais", texto: "Possui dados pessoais?" },
-  { chave: "interage_com_cliente_final", texto: "Interage com o cliente final?" },
-  { chave: "decisao_automatizada", texto: "Toma decisões de forma automatizada?" },
-  { chave: "supervisao_humana", texto: "Há supervisão humana das decisões?" },
-] as const
-
-type Chave = (typeof PERGUNTAS)[number]["chave"]
 type Respostas = Record<string, unknown>
+/** Valor de cada pergunta ("Sim", "Nao" ou vazio) e o modelo escolhido. */
+type Valores = Record<Chave, string> & { modelo_id: string }
 /** Respostas preenchidas por sugestão de IA: valor sugerido e justificativa. */
 type Sugeridas = Partial<Record<Chave, { valor: string; justificativa: string }>>
 
@@ -42,76 +40,104 @@ const ESPERA_ATE_PULAR_MS = 3000
 
 const paraCampo = (v: unknown) => (v === true ? "Sim" : v === false ? "Nao" : "")
 
-const situacaoModelo: Record<ModeloFundacional["situacao"], string> = {
-  Homologado: "Homologado",
-  Em_Avaliacao: "Em avaliação",
-  Restrito: "Restrito",
-  Descontinuado: "Descontinuado",
-}
+const idDoModelo = (m: unknown) =>
+  m && typeof m === "object" && "id" in m ? String((m as { id: unknown }).id) : ""
+
+const paraValores = (respostas: Respostas) =>
+  ({
+    ...Object.fromEntries(PERGUNTAS.map((p) => [p.chave, paraCampo(respostas[p.chave])])),
+    modelo_id: idDoModelo(respostas.modelo_fundacional),
+  }) as Valores
 
 interface Props {
   ativo: AtivoDetalhe
   podeEditar: boolean
   onChange: () => void
+  /** Avisa a página que há respostas não salvas. */
+  onAlterado: (alterado: boolean) => void
 }
 
-export function QuestionarioCard({ ativo, podeEditar, onChange }: Props) {
+export function QuestionarioCard({ ativo, podeEditar, onChange, onAlterado }: Props) {
+  const { usuario } = useAuth()
+  const form = useFormulario<Valores>(paraValores({}))
+  const { valores, set, alterado, reiniciar } = form
   const [original, setOriginal] = useState<Respostas>({})
   const [data, setData] = useState<string | null>(null)
-  const [campos, setCampos] = useState<Partial<Record<Chave, string>>>({})
-  const [modelos, setModelos] = useState<ModeloFundacional[]>([])
-  const [modeloId, setModeloId] = useState("")
-  const [carregando, setCarregando] = useState(true)
-  const [salvando, setSalvando] = useState(false)
-  const [erro, setErro] = useState<string | null>(null)
-  const [salvo, setSalvo] = useState(false)
+  const [modelo, setModelo] = useState<ModeloFundacional | null>(null)
+  const [carga, setCarga] = useState<"carregando" | "pronto" | { erro: string }>("carregando")
   const [sugeridas, setSugeridas] = useState<Sugeridas>({})
   const [sugerindo, setSugerindo] = useState(false)
   const [demorando, setDemorando] = useState(false)
   const [avisoIa, setAvisoIa] = useState<string | null>(null)
   const sugestaoRef = useRef<AbortController | null>(null)
 
-  useEffect(() => {
-    let ativoNaTela = true
+  const receber = useCallback(
+    (respostas: Respostas, atualizadoEm: string | null) => {
+      const novos = paraValores(respostas)
+      setOriginal(respostas)
+      setData(atualizadoEm)
+      reiniciar(novos)
+      // Respostas já gravadas com origem "ia" continuam marcadas enquanto não forem corrigidas.
+      const origens = (respostas.origens ?? {}) as Record<string, string>
+      setSugeridas((atuais) =>
+        Object.fromEntries(
+          PERGUNTAS.filter((p) => origens[p.chave] === "ia" && novos[p.chave]).map((p) => [
+            p.chave,
+            atuais[p.chave] ?? { valor: novos[p.chave], justificativa: "" },
+          ]),
+        ),
+      )
+    },
+    // `reiniciar` só repassa valores ao estado: não precisa refazer a carga.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  )
+
+  const carregar = useCallback(() => {
+    let naTela = true
+    setCarga("carregando")
     buscarContextualizacao(ativo.id)
       .then((c) => {
-        if (!ativoNaTela) return
-        const respostas = c?.respostas ?? {}
-        setOriginal(respostas)
-        setData(c?.data ?? null)
-        const campos = Object.fromEntries(PERGUNTAS.map((p) => [p.chave, paraCampo(respostas[p.chave])]))
-        setCampos(campos)
-        // Respostas já gravadas com origem "ia" continuam marcadas enquanto não forem corrigidas.
-        const origens = (respostas.origens ?? {}) as Record<string, string>
-        setSugeridas(
-          Object.fromEntries(
-            PERGUNTAS.filter((p) => origens[p.chave] === "ia" && campos[p.chave]).map((p) => [
-              p.chave,
-              { valor: campos[p.chave], justificativa: "" },
-            ]),
-          ),
-        )
-        const m = respostas.modelo_fundacional
-        if (m && typeof m === "object" && "id" in m) setModeloId(String((m as { id: string }).id))
+        if (!naTela) return
+        receber(c?.respostas ?? {}, c?.data ?? null)
+        setCarga("pronto")
       })
-      .catch((e) => ativoNaTela && setErro(mensagemDeErroApi(e, "carregar o questionário")))
-      .finally(() => ativoNaTela && setCarregando(false))
-    // catálogo de modelos: consultado para não exigir redigitação (etapa 3 / processo B)
-    listarModelos().then((m) => ativoNaTela && setModelos(m)).catch(() => undefined)
+      .catch((e) => {
+        if (naTela) setCarga({ erro: mensagemDeErroApi(e, "carregar o questionário") })
+      })
     return () => {
-      ativoNaTela = false
-      sugestaoRef.current?.abort()
+      naTela = false
     }
-  }, [ativo.id])
+  }, [ativo.id, receber])
 
-  const usaModelo = campos.usa_modelo_fundacional === "Sim"
-  const modelo = modelos.find((m) => m.id === modeloId)
+  useEffect(() => carregar(), [carregar])
+  useEffect(() => () => sugestaoRef.current?.abort(), [])
+  useEffect(() => onAlterado(alterado), [alterado, onAlterado])
+
+  // Situação e restrições atuais do modelo, que podem ter mudado desde a resposta.
+  const modeloId = valores.modelo_id
+  useEffect(() => {
+    if (!modeloId || modelo?.id === modeloId) return
+    let atual = true
+    // Sem resposta (ex.: modelo removido), vale o que já está gravado.
+    buscarModelo(modeloId)
+      .then((m) => atual && setModelo(m))
+      .catch(() => atual && setModelo(null))
+    return () => {
+      atual = false
+    }
+  }, [modeloId, modelo?.id])
+
+  const usaModelo = valores.usa_modelo_fundacional === "Sim"
   // Resposta antiga em texto livre (ex.: dados de exemplo) conta como preenchida.
-  const modeloLegado = typeof original.modelo_fundacional === "string" ? original.modelo_fundacional : null
+  const modeloLegado =
+    typeof original.modelo_fundacional === "string" ? original.modelo_fundacional : null
+  const faltaModelo = usaModelo && !modeloId && !modeloLegado
+  const respondidas = PERGUNTAS.filter((p) => valores[p.chave]).length
 
   // Corrigir uma sugestão (valor diferente do sugerido) passa a contar como resposta do usuário.
   const alterarCampo = (chave: Chave, valor: string) => {
-    setCampos((c) => ({ ...c, [chave]: valor }))
+    set(chave)(valor)
     setSugeridas((s) => (s[chave]?.valor === valor ? s : { ...s, [chave]: undefined }))
   }
 
@@ -124,7 +150,7 @@ export function QuestionarioCard({ ativo, podeEditar, onChange }: Props) {
     const controller = new AbortController()
     sugestaoRef.current = controller
     setAvisoIa(null)
-    setErro(null)
+    form.setErro(null)
     setSugerindo(true)
     setDemorando(false)
     const timer = setTimeout(() => setDemorando(true), ESPERA_ATE_PULAR_MS)
@@ -132,15 +158,15 @@ export function QuestionarioCard({ ativo, podeEditar, onChange }: Props) {
       const r = await sugerirComIa(ativo.id, controller.signal)
       // Só preenche o que ainda não foi respondido: nunca sobrescreve o usuário.
       const novas: Sugeridas = {}
-      const preenchidos: Partial<Record<Chave, string>> = {}
+      const preenchidos: Partial<Valores> = {}
       for (const { chave } of PERGUNTAS) {
         const sugestao = r.sugestoes[chave]
-        if (!sugestao || campos[chave]) continue
+        if (!sugestao || valores[chave]) continue
         const valor = sugestao.valor ? "Sim" : "Nao"
         preenchidos[chave] = valor
         novas[chave] = { valor, justificativa: sugestao.justificativa }
       }
-      setCampos((c) => ({ ...c, ...preenchidos }))
+      form.setValores((v) => ({ ...v, ...preenchidos }))
       setSugeridas((s) => ({ ...s, ...novas }))
       setAvisoIa(
         Object.keys(novas).length
@@ -163,20 +189,14 @@ export function QuestionarioCard({ ativo, podeEditar, onChange }: Props) {
     }
   }
 
-  const salvar = async () => {
-    setErro(null)
-    setSalvo(false)
-    if (usaModelo && !modelo && !modeloLegado) {
-      setErro("Selecione o modelo fundacional utilizado.")
-      return
-    }
+  const salvar = () => {
     // Preserva chaves desconhecidas já gravadas e registra a origem das respostas.
     const respostas: Respostas = { ...original }
     const origens: Record<string, string> = {
       ...((original.origens as Record<string, string> | undefined) ?? {}),
     }
     for (const { chave } of PERGUNTAS) {
-      const v = campos[chave]
+      const v = valores[chave]
       if (v) {
         respostas[chave] = v === "Sim"
         origens[chave] = sugeridas[chave]?.valor === v ? "ia" : "usuario"
@@ -185,7 +205,9 @@ export function QuestionarioCard({ ativo, podeEditar, onChange }: Props) {
         delete origens[chave]
       }
     }
-    if (usaModelo && modelo) {
+    if (!usaModelo || faltaModelo) {
+      delete respostas.modelo_fundacional
+    } else if (modelo && modelo.id === modeloId) {
       respostas.modelo_fundacional = {
         id: modelo.id,
         fornecedor: modelo.fornecedor,
@@ -193,36 +215,44 @@ export function QuestionarioCard({ ativo, podeEditar, onChange }: Props) {
         versao_variante: modelo.versao_variante,
         situacao: modelo.situacao,
       }
-    } else if (!usaModelo) {
-      delete respostas.modelo_fundacional
     }
     respostas.origens = origens
 
-    setSalvando(true)
-    try {
+    void form.enviar(async () => {
       const c = await salvarContextualizacao(ativo.id, respostas)
-      setOriginal(c.respostas)
-      setData(c.data)
-      setSalvo(true)
+      receber(c.respostas, c.data)
+      setAvisoIa(null)
+      avisar("Questionário salvo.")
       onChange()
-    } catch (e) {
-      setErro(mensagemDeErroApi(e, "salvar o questionário"))
-    } finally {
-      setSalvando(false)
-    }
+    }, "salvar o questionário")
   }
+
+  const daIa = PERGUNTAS.filter((p) => valores[p.chave] && sugeridas[p.chave])
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Questionário de avaliação</CardTitle>
         <CardDescription>
-          {data ? `Última atualização em ${formatarData(data)}.` : "Ainda não preenchido."}
+          {carga === "pronto" && (
+            <>
+              {respondidas} de {PERGUNTAS.length} respondidas
+              {faltaModelo && ", falta informar o modelo"}.{" "}
+              {data ? `Última atualização em ${formatarData(data)}.` : "Ainda não foi salvo."}
+            </>
+          )}
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
-        {carregando ? (
-          <p className="text-sm text-muted-foreground">Carregando...</p>
+        {carga === "carregando" ? (
+          <div role="status" className="grid gap-4 sm:grid-cols-2">
+            <span className="sr-only">Carregando...</span>
+            {PERGUNTAS.map((p) => (
+              <Skeleton key={p.chave} className="h-16 w-full" />
+            ))}
+          </div>
+        ) : carga !== "pronto" ? (
+          <ErroBanner mensagem={carga.erro} onRetry={carregar} />
         ) : (
           <>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -232,17 +262,17 @@ export function QuestionarioCard({ ativo, podeEditar, onChange }: Props) {
                   id={p.chave}
                   label={p.texto}
                   options={simNao}
-                  value={campos[p.chave] ?? ""}
+                  value={valores[p.chave]}
                   onChange={(v) => alterarCampo(p.chave, v)}
                   disabled={!podeEditar}
-                  placeholder="Não respondido"
+                  opcaoVazia="Não respondido"
                 />
               ))}
             </div>
 
-            {PERGUNTAS.some((p) => campos[p.chave] && sugeridas[p.chave]) && (
+            {daIa.length > 0 && (
               <ul className="grid gap-1 rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
-                {PERGUNTAS.filter((p) => campos[p.chave] && sugeridas[p.chave]).map((p) => (
+                {daIa.map((p) => (
                   <li key={p.chave}>
                     <Badge variant="outline">Sugerido pela IA</Badge> <strong>{p.texto}</strong>{" "}
                     {sugeridas[p.chave]?.justificativa}
@@ -252,39 +282,69 @@ export function QuestionarioCard({ ativo, podeEditar, onChange }: Props) {
             )}
 
             {usaModelo && (
-              <div className="grid gap-2">
-                <SelectField
+              <div className="grid gap-2 sm:max-w-md">
+                <BuscaField
                   id="modelo_fundacional"
                   label="Modelo fundacional"
                   required
-                  options={modelos.map((m) => ({
-                    value: m.id,
-                    label: `${m.fornecedor} ${m.modelo}${m.versao_variante ? ` ${m.versao_variante}` : ""}`,
-                  }))}
+                  fonte={fonteModelos}
                   value={modeloId}
-                  onChange={setModeloId}
+                  onChange={(id, opcao) => {
+                    set("modelo_id")(id)
+                    setModelo(opcao?.dados ?? null)
+                  }}
                   disabled={!podeEditar}
-                  placeholder={modeloLegado ? `Registrado: ${modeloLegado}` : "Selecione"}
+                  placeholder={
+                    modeloLegado ? `Registrado: ${modeloLegado}` : "Digite o fornecedor ou o modelo"
+                  }
+                  mensagemVazia={
+                    usuario?.papel_sistema === "Admin"
+                      ? "Nenhum modelo encontrado. Cadastre em Modelos e tecnologias."
+                      : "Nenhum modelo encontrado. Peça a um Admin para cadastrá-lo."
+                  }
                 />
                 {modelo && (
+                  <div className="grid gap-1 text-xs text-muted-foreground">
+                    <p className="flex flex-wrap items-center gap-2">
+                      Situação no catálogo:
+                      <Badge variant={situacaoModeloVariant[modelo.situacao]}>
+                        {situacaoModeloLabel[modelo.situacao]}
+                      </Badge>
+                    </p>
+                    {modelo.restricoes_uso && <p>Restrições: {modelo.restricoes_uso}</p>}
+                    {modelo.proxima_revisao && (
+                      <p>Próxima revisão: {formatarDia(modelo.proxima_revisao)}</p>
+                    )}
+                  </div>
+                )}
+                {faltaModelo && podeEditar && usuario?.papel_sistema === "Admin" && (
                   <p className="text-xs text-muted-foreground">
-                    Situação no catálogo: <strong>{situacaoModelo[modelo.situacao]}</strong>
-                    {modelo.restricoes_uso ? ` — ${modelo.restricoes_uso}` : ""}
+                    O modelo não está na lista?{" "}
+                    <Link to="/modelos-tecnologias" className="text-primary underline">
+                      Cadastrar modelo
+                    </Link>
                   </p>
                 )}
               </div>
             )}
 
-            {avisoIa && <p className="text-sm text-muted-foreground">{avisoIa}</p>}
-            {erro && <ErroBanner mensagem={erro} />}
-            {salvo && <p className="text-sm text-muted-foreground">Questionário salvo.</p>}
+            {avisoIa && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {avisoIa}
+              </p>
+            )}
+            {form.erro && <ErroBanner mensagem={form.erro} />}
 
             {podeEditar ? (
               <div className="flex flex-wrap items-center gap-2">
-                <Button onClick={salvar} disabled={salvando || sugerindo}>
-                  {salvando ? <Loader2 className="animate-spin" /> : <Save />} Salvar respostas
+                <Button onClick={salvar} disabled={!alterado || form.enviando || sugerindo}>
+                  {form.enviando ? <Loader2 className="animate-spin" /> : <Save />} Salvar respostas
                 </Button>
-                <Button variant="outline" onClick={sugerir} disabled={sugerindo || salvando}>
+                <Button
+                  variant="outline"
+                  onClick={() => void sugerir()}
+                  disabled={sugerindo || form.enviando || respondidas === PERGUNTAS.length}
+                >
                   {sugerindo ? <Loader2 className="animate-spin" /> : <Sparkles />}
                   {sugerindo ? "Analisando a descrição..." : "Sugerir com IA"}
                 </Button>
@@ -293,10 +353,17 @@ export function QuestionarioCard({ ativo, podeEditar, onChange }: Props) {
                     Pular sugestão e preencher manualmente
                   </Button>
                 )}
+                {alterado && !form.enviando && (
+                  <span role="status" className="text-sm text-tone-atencao">
+                    Alterações não salvas
+                  </span>
+                )}
               </div>
             ) : (
               <p className="text-xs text-muted-foreground">
-                Apenas o Owner ou o Responsável Técnico do ativo podem editar o questionário.
+                {ativo.situacao === "Descontinuado"
+                  ? "Ativo descontinuado: o questionário não pode mais ser alterado."
+                  : "Apenas o Owner, o Responsável Técnico do ativo ou um Admin editam o questionário."}
               </p>
             )}
           </>

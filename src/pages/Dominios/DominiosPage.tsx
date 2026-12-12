@@ -1,98 +1,105 @@
-import { useEffect, useState, type FormEvent } from "react"
-import { Loader2, Plus } from "lucide-react"
+import { useState } from "react"
+import { Library, Pencil, Plus, Trash2 } from "lucide-react"
+import { Link } from "react-router"
+import { BuscaField } from "@/components/common/BuscaField"
+import { ConfirmarDialog } from "@/components/common/ConfirmarDialog"
 import { DataTable, type Column } from "@/components/common/DataTable"
-import { ErroBanner } from "@/components/common/ErroBanner"
+import { FormDialog, FormularioModal } from "@/components/common/FormDialog"
+import { MenuDeAcoes } from "@/components/common/MenuDeAcoes"
 import { PageHeader } from "@/components/common/PageHeader"
-import { Paginacao } from "@/components/common/Paginacao"
-import { SelectField } from "@/components/common/SelectField"
+import { TextoField } from "@/components/common/TextoField"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import { useFormulario } from "@/hooks/use-formulario"
 import { useListaPaginada } from "@/hooks/use-lista-paginada"
-import { criarDominio, listarDominiosCompletos } from "@/services/adminService"
-import { listarPessoasAtivas, mensagemDeErroApi } from "@/services/ativosService"
-import type { DominioCompleto, PessoaResumo } from "@/types"
+import { avisar } from "@/lib/avisos"
+import { linkCatalogo } from "@/lib/catalogo"
+import {
+  criarDominio,
+  editarDominio,
+  listarDominios,
+  removerDominio,
+} from "@/services/adminService"
+import { fontePessoasAtivas } from "@/services/opcoes"
+import type { DominioCompleto } from "@/types"
 
 const columns: Column<DominioCompleto>[] = [
   { id: "nome", header: "Domínio", cell: (d) => <span className="font-medium">{d.nome}</span> },
   { id: "owner", header: "Owner do domínio", cell: (d) => d.pessoa.nome },
-  { id: "ativos", header: "Ativos", cell: (d) => d._count.ativo },
+  {
+    id: "ativos",
+    header: "Ativos",
+    cell: (d) =>
+      d._count.ativo ? (
+        <Link
+          to={linkCatalogo({ dominio_id: d.id })}
+          className="text-primary tabular-nums hover:underline"
+        >
+          {d._count.ativo}
+        </Link>
+      ) : (
+        "0"
+      ),
+  },
 ]
 
-function NovoDominioForm({ onDone }: { onDone: () => void }) {
-  const [nome, setNome] = useState("")
-  const [ownerId, setOwnerId] = useState("")
-  const [pessoas, setPessoas] = useState<PessoaResumo[]>([])
-  const [enviando, setEnviando] = useState(false)
-  const [erro, setErro] = useState<string | null>(null)
+function DominioForm({ dominio, onSalvo }: { dominio: DominioCompleto | null; onSalvo: () => void }) {
+  const form = useFormulario({ nome: dominio?.nome ?? "", owner_id: dominio?.owner_id ?? "" })
+  const { valores, set } = form
+  const nome = valores.nome.trim()
 
-  useEffect(() => {
-    listarPessoasAtivas().then(setPessoas).catch(() => setErro("Não foi possível carregar as pessoas."))
-  }, [])
-
-  const enviar = async (event: FormEvent) => {
-    event.preventDefault()
-    setErro(null)
-    setEnviando(true)
-    try {
-      await criarDominio({ nome: nome.trim(), owner_id: ownerId })
-      onDone()
-    } catch (e) {
-      setErro(mensagemDeErroApi(e, "criar o domínio"))
-      setEnviando(false)
-    }
-  }
+  const salvar = () =>
+    void form.enviar(
+      async () => {
+        const dados = { nome, owner_id: valores.owner_id }
+        if (dominio) await editarDominio(dominio.id, dados)
+        else await criarDominio(dados)
+        avisar(dominio ? "Alterações salvas." : "Domínio criado.")
+        onSalvo()
+      },
+      "salvar o domínio",
+      { 409: "Já existe um domínio com este nome." },
+    )
 
   return (
-    <form onSubmit={enviar} className="grid gap-6">
-      <DialogHeader>
-        <DialogTitle>Novo domínio</DialogTitle>
-        <DialogDescription>Área de negócio que agrupa ativos.</DialogDescription>
-      </DialogHeader>
-      <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="dominio-nome">
-            Nome<span className="text-destructive">*</span>
-          </FieldLabel>
-          <Input
-            id="dominio-nome"
-            maxLength={150}
-            value={nome}
-            onChange={(e) => setNome(e.target.value)}
-            placeholder="Ex.: Financeiro"
-          />
-        </Field>
-        <SelectField
-          id="dominio-owner"
-          label="Owner do domínio"
-          required
-          options={pessoas.map((p) => ({ value: p.id, label: `${p.nome} (${p.email})` }))}
-          value={ownerId}
-          onChange={setOwnerId}
-        />
-      </FieldGroup>
-      {erro && <ErroBanner mensagem={erro} />}
-      <DialogFooter>
-        <Button type="submit" disabled={enviando || !nome.trim() || !ownerId}>
-          {enviando && <Loader2 className="animate-spin" />} Criar domínio
-        </Button>
-      </DialogFooter>
-    </form>
+    <FormularioModal
+      titulo={dominio ? "Editar domínio" : "Novo domínio"}
+      descricao="Área de negócio que agrupa ativos."
+      onEnviar={salvar}
+      onCancelar={form.cancelar}
+      enviando={form.enviando}
+      erro={form.erro}
+      rotuloEnviar={dominio ? "Salvar alterações" : "Criar domínio"}
+      bloqueado={!nome || !valores.owner_id || !form.alterado}
+    >
+      <TextoField
+        id="dominio-nome"
+        label="Nome"
+        required
+        maxLength={150}
+        placeholder="Ex.: Financeiro"
+        value={valores.nome}
+        onChange={set("nome")}
+      />
+      <BuscaField
+        id="dominio-owner"
+        label="Owner do domínio"
+        required
+        fonte={fontePessoasAtivas}
+        value={valores.owner_id}
+        onChange={set("owner_id")}
+        placeholder="Digite o nome ou o e-mail"
+        descricao="Responde pela área. Não é o mesmo que o Owner de cada ativo."
+      />
+    </FormularioModal>
   )
 }
 
 export default function DominiosPage() {
-  const lista = useListaPaginada<DominioCompleto>(listarDominiosCompletos, "carregar os domínios")
-  const [aberto, setAberto] = useState(false)
+  const lista = useListaPaginada(listarDominios, "carregar os domínios")
+  // "novo" abre o cadastro; um domínio abre a edição.
+  const [formulario, setFormulario] = useState<DominioCompleto | "novo" | null>(null)
+  const [removendo, setRemovendo] = useState<DominioCompleto | null>(null)
 
   return (
     <>
@@ -100,42 +107,67 @@ export default function DominiosPage() {
         title="Domínios"
         description="Áreas de negócio que organizam os ativos e os indicadores da gestão."
         actions={
-          <Dialog open={aberto} onOpenChange={setAberto}>
-            <DialogTrigger render={<Button />}>
-              <Plus /> Novo domínio
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-md">
-              <NovoDominioForm
-                onDone={() => {
-                  setAberto(false)
-                  lista.recarregar()
-                }}
-              />
-            </DialogContent>
-          </Dialog>
+          <Button onClick={() => setFormulario("novo")}>
+            <Plus /> Novo domínio
+          </Button>
         }
       />
 
-      {lista.erro && <ErroBanner mensagem={lista.erro} onRetry={lista.recarregar} />}
-
       <DataTable
-        data={lista.resultado?.dados ?? []}
-        total={lista.resultado?.total}
+        lista={lista}
         columns={columns}
         getRowId={(d) => d.id}
-        searchPlaceholder="Pesquisar por nome..."
-        searchValue={lista.busca}
-        onSearchChange={lista.setBusca}
-        emptyTitle={lista.carregando ? "Carregando domínios..." : "Nenhum domínio encontrado"}
-        emptyDescription={lista.carregando ? undefined : "Crie o primeiro domínio para cadastrar ativos."}
+        searchPlaceholder="Pesquisar por nome"
+        acoes={(d) => (
+          <MenuDeAcoes rotulo={`Ações de ${d.nome}`}>
+            <DropdownMenuItem render={<Link to={linkCatalogo({ dominio_id: d.id })} />}>
+              <Library /> Ver ativos
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setFormulario(d)}>
+              <Pencil /> Editar
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              variant="destructive"
+              disabled={d._count.ativo > 0}
+              onClick={() => setRemovendo(d)}
+            >
+              <Trash2 /> {d._count.ativo > 0 ? "Remover (há ativos vinculados)" : "Remover"}
+            </DropdownMenuItem>
+          </MenuDeAcoes>
+        )}
+        emptyTitle="Nenhum domínio encontrado"
+        emptyDescription={
+          lista.filtrando ? "Ajuste a busca." : "Crie o primeiro domínio para cadastrar ativos."
+        }
       />
 
-      <Paginacao
-        pagina={lista.pagina}
-        limite={lista.limite}
-        total={lista.resultado?.total ?? 0}
-        desabilitado={lista.carregando}
-        onChange={lista.setPagina}
+      <FormDialog
+        aberto={formulario !== null}
+        onAbertoChange={(aberto) => !aberto && setFormulario(null)}
+        className="sm:max-w-md"
+      >
+        <DominioForm
+          dominio={formulario === "novo" ? null : formulario}
+          onSalvo={() => {
+            setFormulario(null)
+            lista.recarregar()
+          }}
+        />
+      </FormDialog>
+      <ConfirmarDialog
+        aberto={removendo !== null}
+        onFechar={() => setRemovendo(null)}
+        titulo="Remover este domínio?"
+        descricao={removendo && `"${removendo.nome}" deixará de existir. Não é possível desfazer.`}
+        rotuloConfirmar="Remover"
+        errosPorStatus={{ 409: "Há ativos vinculados a este domínio. Mova-os antes de remover." }}
+        destrutivo
+        onConfirmar={async () => {
+          if (!removendo) return
+          await removerDominio(removendo.id)
+          avisar("Domínio removido.")
+          lista.recarregar()
+        }}
       />
     </>
   )

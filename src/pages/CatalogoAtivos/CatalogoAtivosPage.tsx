@@ -1,32 +1,37 @@
-import { Link } from "react-router"
+import { Link, useLocation } from "react-router"
 import { DataTable, type Column } from "@/components/common/DataTable"
-import { ErroBanner } from "@/components/common/ErroBanner"
 import { PageHeader } from "@/components/common/PageHeader"
-import { Paginacao } from "@/components/common/Paginacao"
-import { ResumoCards } from "@/components/common/ResumoCards"
 import { Badge } from "@/components/ui/badge"
 import { useListaPaginada } from "@/hooks/use-lista-paginada"
-import { useResumo } from "@/hooks/use-resumo"
-import { listarAtivos } from "@/services/ativosService"
-import { NovoAtivoDialog } from "./NovoAtivoDialog"
-import { criticidadeLabel, situacaoVariant } from "@/lib/ativos"
+import { criticidadeLabel, criticidadeVariant, situacaoVariant } from "@/lib/ativos"
+import { FILTROS_CATALOGO } from "@/lib/catalogo"
+import { listarAtivos, type FiltrosAtivos } from "@/services/ativosService"
 import type { Ativo } from "@/types"
+import { FiltrosDoCatalogo } from "./FiltrosDoCatalogo"
+import { NovoAtivoDialog } from "./NovoAtivoDialog"
 
-const pessoaDo = (ativo: Ativo, papel: "Owner" | "Steward") =>
-  ativo.papel_ativo.find((p) => p.tipo_papel === papel)?.pessoa.nome
+const nomesDe = (ativo: Ativo, papel: "Owner" | "Steward") =>
+  ativo.papel_ativo
+    .filter((p) => p.tipo_papel === papel && p.pessoa.ativo !== false)
+    .map((p) => p.pessoa.nome)
+    .join(", ")
+
+/** Leva a consulta atual, para "Voltar ao catálogo" manter busca, filtros e página. */
+function LinkDoAtivo({ ativo }: { ativo: Ativo }) {
+  const { search } = useLocation()
+  return (
+    <Link
+      to={`/catalogo-ativos/${ativo.id}`}
+      state={{ consulta: search }}
+      className="font-medium hover:underline"
+    >
+      {ativo.nome}
+    </Link>
+  )
+}
 
 const columns: Column<Ativo>[] = [
-  {
-    id: "nome",
-    header: "Nome do Ativo",
-    cell: (ativo) => (
-      <Link to={`/catalogo-ativos/${ativo.id}`} className="font-medium hover:underline">
-        {ativo.nome}
-      </Link>
-    ),
-  },
-  { id: "tipo", header: "Tipo", cell: (ativo) => ativo.tipo_componente },
-  { id: "dominio", header: "Domínio", cell: (ativo) => ativo.dominio.nome },
+  { id: "nome", header: "Nome", cell: (ativo) => <LinkDoAtivo ativo={ativo} /> },
   {
     id: "situacao",
     header: "Situação",
@@ -35,62 +40,67 @@ const columns: Column<Ativo>[] = [
   {
     id: "criticidade",
     header: "Criticidade",
-    cell: (ativo) => (ativo.criticidade ? criticidadeLabel[ativo.criticidade] : "—"),
+    cell: (ativo) =>
+      ativo.criticidade ? (
+        <Badge variant={criticidadeVariant[ativo.criticidade]}>
+          {criticidadeLabel[ativo.criticidade]}
+        </Badge>
+      ) : (
+        "—"
+      ),
   },
   {
     id: "owner",
     header: "Owner",
-    cell: (ativo) => pessoaDo(ativo, "Owner") ?? <Badge variant="destructive">Sem Owner</Badge>,
+    cell: (ativo) =>
+      ativo.pendencias.includes("sem_owner") ? (
+        <Badge variant="perigo">Sem Owner</Badge>
+      ) : (
+        nomesDe(ativo, "Owner") || "—"
+      ),
   },
-  { id: "steward", header: "Steward", cell: (ativo) => pessoaDo(ativo, "Steward") ?? "—" },
+  { id: "dominio", header: "Domínio", cell: (ativo) => ativo.dominio.nome },
+  {
+    id: "tipo",
+    header: "Tipo",
+    cell: (ativo) => ativo.tipo_componente,
+    ocultarNoCelular: true,
+  },
+  {
+    id: "steward",
+    header: "Steward",
+    cell: (ativo) => nomesDe(ativo, "Steward") || "—",
+    ocultarNoCelular: true,
+  },
 ]
 
+// Os filtros vêm do endereço como texto; a API converte "true" e "false".
+const buscar = (consulta: object, signal: AbortSignal) =>
+  listarAtivos(consulta as FiltrosAtivos, signal)
+
 export default function CatalogoAtivosPage() {
-  const lista = useListaPaginada<Ativo>(listarAtivos, "carregar os ativos")
-  const resumo = useResumo(lista.resultado?.total)
+  const lista = useListaPaginada(buscar, "carregar os ativos", { filtros: FILTROS_CATALOGO })
 
   return (
     <>
       <PageHeader
-        title="Catálogo de Ativos"
+        title="Catálogo de ativos"
         description="Gerenciamento, classificação e governança de modelos e soluções de IA."
-        actions={<NovoAtivoDialog onCreated={lista.recarregar} />}
+        actions={<NovoAtivoDialog />}
       />
-
-      <ResumoCards resumo={resumo} />
-
-      {lista.erro && <ErroBanner mensagem={lista.erro} onRetry={lista.recarregar} />}
 
       <DataTable
-        data={lista.resultado?.dados ?? []}
-        total={lista.resultado?.total}
+        lista={lista}
         columns={columns}
         getRowId={(ativo) => ativo.id}
-        searchPlaceholder="Pesquisar por nome ou descrição..."
-        searchValue={lista.busca}
-        onSearchChange={lista.setBusca}
-        emptyTitle={
-          lista.carregando
-            ? "Carregando ativos..."
-            : lista.termo
-              ? "Nenhum ativo encontrado"
-              : "Nenhum ativo cadastrado"
-        }
+        searchPlaceholder="Pesquisar por nome ou descrição"
+        filtros={<FiltrosDoCatalogo filtros={lista.filtros} setFiltros={lista.setFiltros} />}
+        emptyTitle={lista.filtrando ? "Nenhum ativo encontrado" : "Nenhum ativo cadastrado"}
         emptyDescription={
-          lista.carregando
-            ? undefined
-            : lista.termo
-              ? "Tente ajustar os termos da pesquisa."
-              : "Cadastre o primeiro ativo para vê-lo listado aqui."
+          lista.filtrando
+            ? "Ajuste a busca ou os filtros."
+            : "Cadastre o primeiro ativo para vê-lo listado aqui."
         }
-      />
-
-      <Paginacao
-        pagina={lista.pagina}
-        limite={lista.limite}
-        total={lista.resultado?.total ?? 0}
-        desabilitado={lista.carregando}
-        onChange={lista.setPagina}
       />
     </>
   )

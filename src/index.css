@@ -2,10 +2,15 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* O produto tem só o tema claro. A variante continua declarada porque os
+   componentes do shadcn usam classes `dark:`: sem ela, o Tailwind as ativaria
+   pela preferência do sistema operacional. */
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-container-neutral-raised: var(--container-neutral-raised);
+  --color-input-foreground: var(--input-foreground);
+  --color-input-placeholder: var(--input-placeholder);
   --color-input-border: var(--input-border);
   --color-input-border-focus: var(--input-border-focus);
   --font-heading: var(--font-sans);
@@ -18,10 +23,16 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
+  --color-tone-sucesso: var(--tone-sucesso);
+  --color-tone-sucesso-fundo: var(--tone-sucesso-fundo);
+  --color-tone-atencao: var(--tone-atencao);
+  --color-tone-atencao-fundo: var(--tone-atencao-fundo);
+  --color-tone-perigo: var(--tone-perigo);
+  --color-tone-perigo-fundo: var(--tone-perigo-fundo);
+  --color-tone-info: var(--tone-info);
+  --color-tone-info-fundo: var(--tone-info-fundo);
+  --color-tone-neutro: var(--tone-neutro);
+  --color-tone-neutro-fundo: var(--tone-neutro-fundo);
   --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -51,7 +62,9 @@
 }
 
 :root {
-  --input-border: #D4D4D8;    
+  --input-foreground: #161616;
+  --input-placeholder: #6F6F6F;
+  --input-border: #85858A;
   --input-border-focus: #3640F5;
   --background: oklch(0.985 0.002 270);
   --foreground: oklch(0.145 0 0);
@@ -68,15 +81,23 @@
   --muted-foreground: oklch(0.556 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: oklch(0.52 0.21 27.3);
+  /* Cores por significado, sempre junto de texto. Contraste mínimo de 5,8:1. */
+  --tone-sucesso: #0B6B2B;
+  --tone-sucesso-fundo: #E3F4E7;
+  --tone-atencao: #8A4B00;
+  --tone-atencao-fundo: #FDF0D5;
+  --tone-perigo: #B3141F;
+  --tone-perigo-fundo: #FDE7E8;
+  --tone-info: #3434C4;
+  --tone-info-fundo: #E9EAFD;
+  --tone-neutro: #4A4A50;
+  --tone-neutro-fundo: #EDEDF0;
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.56 0.18 272);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  /* Gráficos de série única (barras do Dashboard). */
+  --chart-1: var(--primary);
   --radius: 0.625rem;
   --sidebar: oklch(1 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
@@ -86,40 +107,6 @@
   --sidebar-accent-foreground: oklch(0.45 0.22 272);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
-}
-
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.68 0.19 272);
-  --primary-foreground: oklch(0.145 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
 }
 
 @layer base {
