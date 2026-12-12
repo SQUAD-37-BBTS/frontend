@@ -1,4 +1,5 @@
 import { Navigate, Outlet, useLocation } from "react-router"
+import { TelaDeAviso } from "@/components/common/TelaDeAviso"
 import { TelaDeCarregamento } from "@/components/common/TelaDeCarregamento"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/contexts/AuthContext"
@@ -11,22 +12,21 @@ export function ProtectedRoute() {
   if (status === "carregando") return <TelaDeCarregamento />
   if (status === "indisponivel") {
     return (
-      <div
+      <TelaDeAviso
         role="alert"
-        className="flex min-h-svh flex-col items-center justify-center gap-4 p-6 text-center"
+        titulo="Servidor indisponível"
+        acoes={
+          <>
+            <Button onClick={() => void recarregarUsuario()}>Tentar novamente</Button>
+            <Button variant="outline" onClick={() => void logout()}>
+              Sair
+            </Button>
+          </>
+        }
       >
-        <h1 className="text-2xl font-semibold tracking-tight">Servidor indisponível</h1>
-        <p className="max-w-md text-muted-foreground">
-          Não foi possível falar com o Orion agora. Sua sessão continua salva: tente novamente em
-          instantes.
-        </p>
-        <div className="flex gap-2">
-          <Button onClick={() => void recarregarUsuario()}>Tentar novamente</Button>
-          <Button variant="outline" onClick={() => void logout()}>
-            Sair
-          </Button>
-        </div>
-      </div>
+        Não foi possível falar com o Orion agora. Sua sessão continua salva: tente novamente em
+        instantes.
+      </TelaDeAviso>
     )
   }
   if (status === "anonimo") {
