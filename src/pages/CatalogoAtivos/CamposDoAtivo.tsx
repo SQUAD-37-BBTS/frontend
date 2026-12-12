@@ -1,5 +1,5 @@
 import { BuscaField } from "@/components/common/BuscaField"
-import { SelectField } from "@/components/common/SelectField"
+import { EscolhaField } from "@/components/common/EscolhaField"
 import { AreaTextoField, TextoField } from "@/components/common/TextoField"
 import { opcoesCriticidade, tiposComponente } from "@/lib/ativos"
 import { fonteDominios } from "@/services/opcoes"
@@ -33,25 +33,24 @@ export function CamposIdentificacao({ valores, set }: Props) {
         value={valores.nome}
         onChange={set("nome")}
       />
-      <div className="grid gap-5 sm:grid-cols-2">
-        <SelectField
-          id="tipo_componente"
-          label="Tipo de componente"
-          required
-          options={tipos.map((t) => ({ value: t, label: t }))}
-          value={valores.tipo_componente}
-          onChange={set("tipo_componente")}
-        />
-        <BuscaField
-          id="dominio_id"
-          label="Domínio"
-          required
-          fonte={fonteDominios}
-          value={valores.dominio_id}
-          onChange={set("dominio_id")}
-          mensagemVazia="Nenhum domínio encontrado. Novos domínios são criados por um Admin."
-        />
-      </div>
+      <EscolhaField
+        id="tipo_componente"
+        label="Tipo de componente"
+        required
+        options={tipos.map((t) => ({ value: t, label: t }))}
+        value={valores.tipo_componente}
+        onChange={set("tipo_componente")}
+      />
+      <BuscaField
+        id="dominio_id"
+        label="Domínio"
+        required
+        fonte={fonteDominios}
+        value={valores.dominio_id}
+        onChange={set("dominio_id")}
+        placeholder="Área de negócio responsável"
+        mensagemVazia="Nenhum domínio encontrado. Novos domínios são criados por um Admin."
+      />
       <AreaTextoField
         id="descricao"
         label="O que é este componente?"
@@ -76,23 +75,21 @@ export function CamposClassificacao({ valores, set }: Props) {
         value={valores.objetivo}
         onChange={set("objetivo")}
       />
-      <div className="grid gap-5 sm:grid-cols-2">
-        <SelectField
-          id="criticidade"
-          label="Criticidade"
-          options={opcoesCriticidade}
-          value={valores.criticidade}
-          onChange={set("criticidade")}
-          opcaoVazia="Não classificada"
-        />
-        <SelectField
-          id="usa_cloud"
-          label="Usa cloud?"
-          options={simNao}
-          value={valores.usa_cloud}
-          onChange={set("usa_cloud")}
-        />
-      </div>
+      <EscolhaField
+        id="criticidade"
+        label="Criticidade"
+        options={opcoesCriticidade}
+        value={valores.criticidade}
+        onChange={set("criticidade")}
+        opcaoVazia="Não classificada"
+      />
+      <EscolhaField
+        id="usa_cloud"
+        label="Usa cloud?"
+        options={simNao}
+        value={valores.usa_cloud}
+        onChange={set("usa_cloud")}
+      />
     </>
   )
 }

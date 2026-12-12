@@ -1,19 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { isAxiosError, isCancel } from "axios"
-import { Loader2, Save, Sparkles } from "lucide-react"
+import { Sparkles, X } from "lucide-react"
 import { Link } from "react-router"
 import { BuscaField } from "@/components/common/BuscaField"
 import { ErroBanner } from "@/components/common/ErroBanner"
-import { SelectField } from "@/components/common/SelectField"
+import { Secao } from "@/components/common/Secao"
+import { Carregando } from "@/components/marca/Cinturao"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { RadioGroup, RadioItem } from "@/components/ui/radio-group"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAuth } from "@/contexts/AuthContext"
 import { useFormulario } from "@/hooks/use-formulario"
 import { formatarData, formatarDia, situacaoModeloLabel, situacaoModeloVariant } from "@/lib/ativos"
 import { avisar } from "@/lib/avisos"
 import { PERGUNTAS, type Chave } from "@/lib/questionario"
+import { cn } from "@/lib/utils"
 import { buscarModelo } from "@/services/adminService"
 import {
   buscarContextualizacao,
@@ -23,11 +25,6 @@ import {
 import { mensagemDeErroApi } from "@/services/erros"
 import { fonteModelos } from "@/services/opcoes"
 import type { AtivoDetalhe, ModeloFundacional } from "@/types"
-
-const simNao = [
-  { value: "Sim", label: "Sim" },
-  { value: "Nao", label: "Não" },
-]
 
 type Respostas = Record<string, unknown>
 /** Valor de cada pergunta ("Sim", "Nao" ou vazio) e o modelo escolhido. */
@@ -55,9 +52,17 @@ interface Props {
   onChange: () => void
   /** Avisa a página que há respostas não salvas. */
   onAlterado: (alterado: boolean) => void
+  /** Informa quantas perguntas têm resposta salva. */
+  onRespondidas: (total: number) => void
 }
 
-export function QuestionarioCard({ ativo, podeEditar, onChange, onAlterado }: Props) {
+export function QuestionarioCard({
+  ativo,
+  podeEditar,
+  onChange,
+  onAlterado,
+  onRespondidas,
+}: Props) {
   const { usuario } = useAuth()
   const form = useFormulario<Valores>(paraValores({}))
   const { valores, set, alterado, reiniciar } = form
@@ -77,6 +82,7 @@ export function QuestionarioCard({ ativo, podeEditar, onChange, onAlterado }: Pr
       setOriginal(respostas)
       setData(atualizadoEm)
       reiniciar(novos)
+      onRespondidas(PERGUNTAS.filter((p) => novos[p.chave]).length)
       // Respostas já gravadas com origem "ia" continuam marcadas enquanto não forem corrigidas.
       const origens = (respostas.origens ?? {}) as Record<string, string>
       setSugeridas((atuais) =>
@@ -88,7 +94,7 @@ export function QuestionarioCard({ ativo, podeEditar, onChange, onAlterado }: Pr
         ),
       )
     },
-    // `reiniciar` só repassa valores ao estado: não precisa refazer a carga.
+    // As duas funções só repassam valores ao estado: não precisam refazer a carga.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   )
@@ -227,148 +233,237 @@ export function QuestionarioCard({ ativo, podeEditar, onChange, onAlterado }: Pr
     }, "salvar o questionário")
   }
 
-  const daIa = PERGUNTAS.filter((p) => valores[p.chave] && sugeridas[p.chave])
+  const admin = usuario?.papel_sistema === "Admin"
+  const total = PERGUNTAS.length
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Questionário de avaliação</CardTitle>
-        <CardDescription>
-          {carga === "pronto" && (
-            <>
-              {respondidas} de {PERGUNTAS.length} respondidas
-              {faltaModelo && ", falta informar o modelo"}.{" "}
-              {data ? `Última atualização em ${formatarData(data)}.` : "Ainda não foi salvo."}
-            </>
-          )}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        {carga === "carregando" ? (
-          <div role="status" className="grid gap-4 sm:grid-cols-2">
-            <span className="sr-only">Carregando...</span>
-            {PERGUNTAS.map((p) => (
-              <Skeleton key={p.chave} className="h-16 w-full" />
-            ))}
-          </div>
-        ) : carga !== "pronto" ? (
-          <ErroBanner mensagem={carga.erro} onRetry={carregar} />
-        ) : (
+    <Secao
+      titulo="Questionário de avaliação"
+      descricao={
+        carga === "pronto" && (
           <>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {PERGUNTAS.map((p) => (
-                <SelectField
-                  key={p.chave}
-                  id={p.chave}
-                  label={p.texto}
-                  options={simNao}
-                  value={valores[p.chave]}
-                  onChange={(v) => alterarCampo(p.chave, v)}
-                  disabled={!podeEditar}
-                  opcaoVazia="Não respondido"
-                />
-              ))}
+            {respondidas} de {total} respondidas
+            {faltaModelo && ", falta informar o modelo"}.{" "}
+            {data ? `Última atualização em ${formatarData(data)}.` : "Ainda não foi salvo."}
+          </>
+        )
+      }
+      acoes={
+        podeEditar &&
+        carga === "pronto" && (
+          <Button
+            variant="outline"
+            onClick={() => void sugerir()}
+            disabled={sugerindo || form.enviando || respondidas === total}
+          >
+            <Sparkles /> Sugerir com IA
+          </Button>
+        )
+      }
+    >
+      {carga === "carregando" ? (
+        <div role="status" className="grid gap-6 pt-2">
+          <span className="sr-only">Carregando...</span>
+          {PERGUNTAS.map((p) => (
+            <div key={p.chave} className="flex items-center justify-between gap-8">
+              <Skeleton className="h-5 w-64 max-w-full" />
+              <Skeleton className="h-10 w-36 shrink-0" />
             </div>
+          ))}
+        </div>
+      ) : carga !== "pronto" ? (
+        <ErroBanner mensagem={carga.erro} onRetry={carregar} />
+      ) : (
+        <>
+          {(sugerindo || avisoIa) && (
+            <div
+              role="status"
+              className="surgir flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-accent px-4 py-3"
+            >
+              {sugerindo ? (
+                <>
+                  <Carregando className="text-primary" />
+                  Analisando a descrição...
+                  {demorando && (
+                    <Button variant="link" className="surgir" onClick={pularSugestao}>
+                      Pular sugestão e preencher manualmente
+                    </Button>
+                  )}
+                </>
+              ) : (
+                avisoIa
+              )}
+            </div>
+          )}
 
-            {daIa.length > 0 && (
-              <ul className="grid gap-1 rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
-                {daIa.map((p) => (
-                  <li key={p.chave}>
-                    <Badge variant="outline">Sugerido pela IA</Badge> <strong>{p.texto}</strong>{" "}
-                    {sugeridas[p.chave]?.justificativa}
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {usaModelo && (
-              <div className="grid gap-2 sm:max-w-md">
-                <BuscaField
-                  id="modelo_fundacional"
-                  label="Modelo fundacional"
-                  required
-                  fonte={fonteModelos}
-                  value={modeloId}
-                  onChange={(id, opcao) => {
-                    set("modelo_id")(id)
-                    setModelo(opcao?.dados ?? null)
-                  }}
-                  disabled={!podeEditar}
-                  placeholder={
-                    modeloLegado ? `Registrado: ${modeloLegado}` : "Digite o fornecedor ou o modelo"
-                  }
-                  mensagemVazia={
-                    usuario?.papel_sistema === "Admin"
-                      ? "Nenhum modelo encontrado. Cadastre em Modelos e tecnologias."
-                      : "Nenhum modelo encontrado. Peça a um Admin para cadastrá-lo."
-                  }
-                />
-                {modelo && (
-                  <div className="grid gap-1 text-xs text-muted-foreground">
-                    <p className="flex flex-wrap items-center gap-2">
-                      Situação no catálogo:
-                      <Badge variant={situacaoModeloVariant[modelo.situacao]}>
-                        {situacaoModeloLabel[modelo.situacao]}
-                      </Badge>
-                    </p>
-                    {modelo.restricoes_uso && <p>Restrições: {modelo.restricoes_uso}</p>}
-                    {modelo.proxima_revisao && (
-                      <p>Próxima revisão: {formatarDia(modelo.proxima_revisao)}</p>
+          <ul className="divide-y">
+            {PERGUNTAS.map((p) => (
+              <Pergunta
+                key={p.chave}
+                chave={p.chave}
+                texto={p.texto}
+                valor={valores[p.chave]}
+                sugestao={valores[p.chave] ? sugeridas[p.chave] : undefined}
+                desabilitada={!podeEditar}
+                onChange={(v) => alterarCampo(p.chave, v)}
+              >
+                {p.chave === "usa_modelo_fundacional" && usaModelo && (
+                  <div className="surgir mt-4 grid gap-3 sm:max-w-md">
+                    <BuscaField
+                      id="modelo_fundacional"
+                      label="Modelo fundacional"
+                      required
+                      fonte={fonteModelos}
+                      value={modeloId}
+                      onChange={(id, opcao) => {
+                        set("modelo_id")(id)
+                        setModelo(opcao?.dados ?? null)
+                      }}
+                      disabled={!podeEditar}
+                      placeholder={
+                        modeloLegado
+                          ? `Registrado: ${modeloLegado}`
+                          : "Digite o fornecedor ou o modelo"
+                      }
+                      mensagemVazia={
+                        admin
+                          ? "Nenhum modelo encontrado. Cadastre em Modelos e tecnologias."
+                          : "Nenhum modelo encontrado. Peça a um Admin para cadastrá-lo."
+                      }
+                    />
+                    {modelo && <SituacaoDoModelo modelo={modelo} />}
+                    {faltaModelo && podeEditar && admin && (
+                      <p className="text-xs text-muted-foreground">
+                        O modelo não está na lista?{" "}
+                        <Link to="/modelos-tecnologias" className="text-primary underline">
+                          Cadastrar modelo
+                        </Link>
+                      </p>
                     )}
                   </div>
                 )}
-                {faltaModelo && podeEditar && usuario?.papel_sistema === "Admin" && (
-                  <p className="text-xs text-muted-foreground">
-                    O modelo não está na lista?{" "}
-                    <Link to="/modelos-tecnologias" className="text-primary underline">
-                      Cadastrar modelo
-                    </Link>
-                  </p>
-                )}
-              </div>
-            )}
+              </Pergunta>
+            ))}
+          </ul>
 
-            {avisoIa && (
-              <p role="status" className="text-sm text-muted-foreground">
-                {avisoIa}
-              </p>
-            )}
-            {form.erro && <ErroBanner mensagem={form.erro} />}
-
-            {podeEditar ? (
-              <div className="flex flex-wrap items-center gap-2">
+          {podeEditar ? (
+            // Com algo a salvar, a barra acompanha a rolagem.
+            <div
+              className={cn(
+                "grid gap-3 border-t bg-background pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]",
+                alterado && "sticky bottom-0 z-10",
+              )}
+            >
+              {form.erro && <ErroBanner mensagem={form.erro} />}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <Button onClick={salvar} disabled={!alterado || form.enviando || sugerindo}>
-                  {form.enviando ? <Loader2 className="animate-spin" /> : <Save />} Salvar respostas
+                  {form.enviando && <Carregando />} Salvar respostas
                 </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => void sugerir()}
-                  disabled={sugerindo || form.enviando || respondidas === PERGUNTAS.length}
-                >
-                  {sugerindo ? <Loader2 className="animate-spin" /> : <Sparkles />}
-                  {sugerindo ? "Analisando a descrição..." : "Sugerir com IA"}
-                </Button>
-                {sugerindo && demorando && (
-                  <Button variant="ghost" onClick={pularSugestao}>
-                    Pular sugestão e preencher manualmente
-                  </Button>
-                )}
                 {alterado && !form.enviando && (
-                  <span role="status" className="text-sm text-tone-atencao">
+                  <span role="status" className="surgir text-tone-atencao">
                     Alterações não salvas
                   </span>
                 )}
               </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                {ativo.situacao === "Descontinuado"
-                  ? "Ativo descontinuado: o questionário não pode mais ser alterado."
-                  : "Apenas o Owner, o Responsável Técnico do ativo ou um Admin editam o questionário."}
-              </p>
-            )}
-          </>
-        )}
-      </CardContent>
-    </Card>
+            </div>
+          ) : (
+            <p className="border-t pt-4 text-xs text-muted-foreground">
+              {ativo.situacao === "Descontinuado"
+                ? "Ativo descontinuado: o questionário não pode mais ser alterado."
+                : "Apenas o Owner, o Responsável Técnico do ativo ou um Admin editam o questionário."}
+            </p>
+          )}
+        </>
+      )}
+    </Secao>
+  )
+}
+
+interface PerguntaProps {
+  chave: Chave
+  texto: string
+  /** "Sim", "Nao" ou vazio: rascunho parcial é aceito. */
+  valor: string
+  sugestao?: { justificativa: string }
+  desabilitada: boolean
+  onChange: (valor: string) => void
+  children?: ReactNode
+}
+
+/** Pergunta de sim ou não, com as duas respostas à vista. */
+function Pergunta({
+  chave,
+  texto,
+  valor,
+  sugestao,
+  desabilitada,
+  onChange,
+  children,
+}: PerguntaProps) {
+  const idDoTexto = `${chave}-pergunta`
+  return (
+    <li className="py-5">
+      <div className="grid items-center gap-x-8 gap-y-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="grid gap-1">
+          <p id={idDoTexto} className="text-base font-medium">
+            {texto}
+          </p>
+          {sugestao && (
+            <p className="surgir grid gap-1 text-xs text-pretty text-muted-foreground">
+              <Badge variant="info" className="text-xs text-foreground">
+                Sugerido pela IA
+              </Badge>
+              {sugestao.justificativa}
+            </p>
+          )}
+        </div>
+        <div className="flex items-center gap-1">
+          <RadioGroup
+            id={chave}
+            aria-labelledby={idDoTexto}
+            value={valor}
+            onValueChange={(v) => onChange(v as string)}
+            disabled={desabilitada}
+            className="flex-nowrap max-sm:flex-1"
+          >
+            <RadioItem value="Sim" className="min-w-18 justify-center max-sm:flex-1">
+              Sim
+            </RadioItem>
+            <RadioItem value="Nao" className="min-w-18 justify-center max-sm:flex-1">
+              Não
+            </RadioItem>
+          </RadioGroup>
+          {!desabilitada && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`Limpar resposta: ${texto}`}
+              // Invisível em vez de ausente: as respostas não saem do lugar.
+              className={cn("sm:order-first", !valor && "invisible")}
+              onClick={() => onChange("")}
+            >
+              <X />
+            </Button>
+          )}
+        </div>
+      </div>
+      {children}
+    </li>
+  )
+}
+
+/** O que o catálogo diz hoje sobre o modelo escolhido. */
+function SituacaoDoModelo({ modelo }: { modelo: ModeloFundacional }) {
+  return (
+    <div className="grid gap-1 text-xs text-muted-foreground">
+      <p className="flex flex-wrap items-center gap-2">
+        Situação no catálogo:
+        <Badge variant={situacaoModeloVariant[modelo.situacao]} className="text-xs text-foreground">
+          {situacaoModeloLabel[modelo.situacao]}
+        </Badge>
+      </p>
+      {modelo.restricoes_uso && <p>Restrições: {modelo.restricoes_uso}</p>}
+      {modelo.proxima_revisao && <p>Próxima revisão: {formatarDia(modelo.proxima_revisao)}</p>}
+    </div>
   )
 }

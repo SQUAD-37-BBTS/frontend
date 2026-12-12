@@ -2,20 +2,15 @@ import { useState } from "react"
 import { Plus, X } from "lucide-react"
 import { BuscaField } from "@/components/common/BuscaField"
 import { ConfirmarDialog } from "@/components/common/ConfirmarDialog"
+import { EscolhaField } from "@/components/common/EscolhaField"
 import { FormDialog, FormularioModal } from "@/components/common/FormDialog"
-import { SelectField } from "@/components/common/SelectField"
+import { Pessoa } from "@/components/common/Pessoa"
+import { Secao } from "@/components/common/Secao"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import { useAuth } from "@/contexts/AuthContext"
 import { useFormulario } from "@/hooks/use-formulario"
+import { useUltimo } from "@/hooks/use-ultimo"
 import { opcoesPapel, papelDescricao, papelLabel } from "@/lib/ativos"
 import { avisar } from "@/lib/avisos"
 import { adicionarPapel, removerPapel } from "@/services/ativosService"
@@ -26,12 +21,22 @@ interface Props {
   ativo: AtivoDetalhe
   podeEditar: boolean
   onChange: () => void
+  /** A página também abre este diálogo, pelo próximo passo do ativo. */
+  adicionando: boolean
+  onAdicionandoChange: (aberto: boolean) => void
 }
 
-export function PapeisCard({ ativo, podeEditar, onChange }: Props) {
+export function PapeisCard({
+  ativo,
+  podeEditar,
+  onChange,
+  adicionando,
+  onAdicionandoChange,
+}: Props) {
   const { usuario } = useAuth()
-  const [adicionando, setAdicionando] = useState(false)
   const [removendo, setRemovendo] = useState<PapelDoAtivo | null>(null)
+  const aRemover = useUltimo(removendo)
+  const semOwner = ativo.pendencias.includes("sem_owner")
 
   /** O que muda para o ativo e para quem está removendo. */
   const consequencia = (papel: PapelDoAtivo) => {
@@ -49,71 +54,76 @@ export function PapeisCard({ ativo, podeEditar, onChange }: Props) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Papéis e responsáveis</CardTitle>
-        <CardDescription>Quem responde por este ativo.</CardDescription>
-        {podeEditar && (
-          <CardAction>
-            <Button variant="outline" onClick={() => setAdicionando(true)}>
-              <Plus /> Adicionar papel
-            </Button>
-          </CardAction>
-        )}
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        {ativo.pendencias.includes("sem_owner") && (
-          <p className="rounded-lg bg-tone-perigo-fundo p-3 text-sm text-tone-perigo">
-            Este ativo não tem um Owner ativo. Atribua um para que alguém responda por ele.
-          </p>
-        )}
+    <Secao
+      titulo="Papéis e responsáveis"
+      acoes={
+        podeEditar && (
+          <Button variant="outline" onClick={() => onAdicionandoChange(true)}>
+            <Plus /> Adicionar papel
+          </Button>
+        )
+      }
+    >
+      {semOwner && (
+        <p className="mb-6 rounded-lg bg-tone-perigo-fundo px-4 py-3 text-tone-perigo">
+          Este ativo não tem um Owner ativo. Atribua um para que alguém responda por ele.
+        </p>
+      )}
 
-        {ativo.papel_ativo.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nenhum papel atribuído.</p>
-        ) : (
-          <ul className="divide-y">
-            {ativo.papel_ativo.map((p) => (
-              <li key={p.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                <div className="min-w-0">
-                  <p className="truncate font-medium">{p.pessoa.nome}</p>
-                  <p className="truncate text-xs text-muted-foreground">{p.pessoa.email}</p>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  {p.pessoa.ativo === false && <Badge variant="atencao">Desativada</Badge>}
-                  <Badge
-                    variant={p.tipo_papel === "Owner" ? "info" : "neutro"}
-                    title={papelDescricao[p.tipo_papel]}
-                  >
-                    {papelLabel[p.tipo_papel]}
-                  </Badge>
-                  {podeEditar && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Remover ${papelLabel[p.tipo_papel]} ${p.pessoa.nome}`}
-                      onClick={() => setRemovendo(p)}
-                    >
-                      <X />
-                    </Button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+      <ul className="-mt-4 divide-y">
+        {opcoesPapel.map(({ value: papel, label }) => {
+          const pessoas = ativo.papel_ativo.filter((p) => p.tipo_papel === papel)
+          return (
+            <li
+              key={papel}
+              className="grid gap-x-10 gap-y-3 py-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+            >
+              <div className="grid content-start gap-0.5">
+                <h3 className="titulo-item">{label}</h3>
+                <p className="max-w-72 text-xs text-pretty text-muted-foreground">
+                  {papelDescricao[papel]}
+                </p>
+              </div>
+              {pessoas.length === 0 ? (
+                <p className="text-muted-foreground">Ninguém</p>
+              ) : (
+                <ul className="grid gap-3">
+                  {pessoas.map((p) => (
+                    <li key={p.id} className="surgir flex min-h-10 items-center gap-3">
+                      <Pessoa nome={p.pessoa.nome} detalhe={p.pessoa.email} className="flex-1" />
+                      {p.pessoa.ativo === false && <Badge variant="atencao">Desativada</Badge>}
+                      {podeEditar && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="-mr-2"
+                          aria-label={`Remover ${label} ${p.pessoa.nome}`}
+                          onClick={() => setRemovendo(p)}
+                        >
+                          <X />
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          )
+        })}
+      </ul>
 
-        {!podeEditar && ativo.situacao !== "Descontinuado" && (
-          <p className="text-xs text-muted-foreground">
-            Apenas o Owner do ativo (ou um Admin) altera os papéis.
-          </p>
-        )}
-      </CardContent>
+      {!podeEditar && ativo.situacao !== "Descontinuado" && (
+        <p className="border-t pt-4 text-xs text-muted-foreground">
+          Apenas o Owner do ativo (ou um Admin) altera os papéis.
+        </p>
+      )}
 
-      <FormDialog aberto={adicionando} onAbertoChange={setAdicionando}>
+      <FormDialog aberto={adicionando} onAbertoChange={onAdicionandoChange}>
         <AdicionarPapelForm
           ativo={ativo}
+          papelInicial={semOwner ? "Owner" : ""}
           onSalvo={() => {
-            setAdicionando(false)
+            onAdicionandoChange(false)
             onChange()
           }}
         />
@@ -123,8 +133,8 @@ export function PapeisCard({ ativo, podeEditar, onChange }: Props) {
         onFechar={() => setRemovendo(null)}
         titulo="Remover este papel?"
         descricao={
-          removendo &&
-          `${removendo.pessoa.nome} deixará de ser ${papelLabel[removendo.tipo_papel]} deste ativo. ${consequencia(removendo) ?? ""}`
+          aRemover &&
+          `${aRemover.pessoa.nome} deixará de ser ${papelLabel[aRemover.tipo_papel]} deste ativo. ${consequencia(aRemover) ?? ""}`
         }
         rotuloConfirmar="Remover"
         destrutivo
@@ -135,12 +145,21 @@ export function PapeisCard({ ativo, podeEditar, onChange }: Props) {
           onChange()
         }}
       />
-    </Card>
+    </Secao>
   )
 }
 
-function AdicionarPapelForm({ ativo, onSalvo }: { ativo: AtivoDetalhe; onSalvo: () => void }) {
-  const form = useFormulario({ pessoa_id: "", tipo_papel: "" })
+const opcoesComDescricao = opcoesPapel.map((o) => ({ ...o, descricao: papelDescricao[o.value] }))
+
+interface AdicionarPapelFormProps {
+  ativo: AtivoDetalhe
+  /** Sem Owner, é ele que falta. */
+  papelInicial: TipoPapel | ""
+  onSalvo: () => void
+}
+
+function AdicionarPapelForm({ ativo, papelInicial, onSalvo }: AdicionarPapelFormProps) {
+  const form = useFormulario({ pessoa_id: "", tipo_papel: papelInicial as string })
   const { valores, set } = form
 
   const salvar = () =>
@@ -176,14 +195,13 @@ function AdicionarPapelForm({ ativo, onSalvo }: { ativo: AtivoDetalhe; onSalvo: 
         onChange={set("pessoa_id")}
         placeholder="Digite o nome ou o e-mail"
       />
-      <SelectField
+      <EscolhaField
         id="papel-tipo"
         label="Papel"
         required
-        options={opcoesPapel}
+        options={opcoesComDescricao}
         value={valores.tipo_papel}
         onChange={set("tipo_papel")}
-        descricao={papelDescricao[valores.tipo_papel as TipoPapel]}
       />
     </FormularioModal>
   )

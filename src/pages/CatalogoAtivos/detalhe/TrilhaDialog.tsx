@@ -1,5 +1,5 @@
+import { EscolhaField } from "@/components/common/EscolhaField"
 import { FormDialog, FormularioModal } from "@/components/common/FormDialog"
-import { SelectField } from "@/components/common/SelectField"
 import { AreaTextoField } from "@/components/common/TextoField"
 import { useFormulario } from "@/hooks/use-formulario"
 import { trilhas } from "@/lib/ativos"
@@ -43,7 +43,7 @@ function TrilhaForm({ ativo, onSalvo }: { ativo: AtivoDetalhe; onSalvo: () => vo
       rotuloEnviar="Salvar trilha"
       bloqueado={!form.alterado || !valores.trilha_governanca || !explicacao}
     >
-      <SelectField
+      <EscolhaField
         id="trilha_governanca"
         label="Trilha"
         required

@@ -1,20 +1,13 @@
 import { useState } from "react"
-import { Gavel } from "lucide-react"
 import { ConfirmarDialog } from "@/components/common/ConfirmarDialog"
 import { ErroBanner } from "@/components/common/ErroBanner"
+import { EscolhaField } from "@/components/common/EscolhaField"
 import { FormDialog, FormularioModal } from "@/components/common/FormDialog"
-import { SelectField } from "@/components/common/SelectField"
+import { Mensagem } from "@/components/common/Mensagem"
+import { Secao } from "@/components/common/Secao"
 import { AreaTextoField } from "@/components/common/TextoField"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useFormulario } from "@/hooks/use-formulario"
 import {
@@ -28,10 +21,13 @@ import { avisar } from "@/lib/avisos"
 import { registrarDecisao } from "@/services/ativosService"
 import type { AtivoDetalhe, Decisao, ResultadoDecisao } from "@/types"
 
-const opcoesResultado = (Object.keys(resultadoLabel) as ResultadoDecisao[]).map((r) => ({
-  value: r,
-  label: resultadoLabel[r],
-}))
+/** O que cada resultado faz com um ativo em Rascunho. Nos demais, a situação não muda. */
+const efeitoNoRascunho: Record<ResultadoDecisao, string> = {
+  Aprovado: "O ativo passa a Inventariado.",
+  Rejeitado: "O ativo continua em Rascunho.",
+  Risco_Aceito: "O ativo passa a Inventariado, com o risco registrado.",
+  Adequacao_Solicitada: "O ativo continua em Rascunho até ser ajustado.",
+}
 
 interface Props {
   ativo: AtivoDetalhe
@@ -40,75 +36,82 @@ interface Props {
   erro: string | null
   podeDecidir: boolean
   onChange: () => void
+  /** A página também abre este diálogo, pelo próximo passo do ativo. */
+  registrando: boolean
+  onRegistrandoChange: (aberto: boolean) => void
 }
 
-export function DecisoesCard({ ativo, decisoes, erro, podeDecidir, onChange }: Props) {
-  const [registrando, setRegistrando] = useState(false)
-
+export function DecisoesCard({
+  ativo,
+  decisoes,
+  erro,
+  podeDecidir,
+  onChange,
+  registrando,
+  onRegistrandoChange,
+}: Props) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Decisões de governança</CardTitle>
-        <CardDescription>
-          Histórico imutável: decisões não podem ser editadas nem removidas.
-        </CardDescription>
-        {podeDecidir && (
-          <CardAction>
-            <Button onClick={() => setRegistrando(true)}>
-              <Gavel /> Registrar decisão
-            </Button>
-          </CardAction>
-        )}
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        {erro ? (
-          <ErroBanner mensagem={erro} onRetry={onChange} />
-        ) : !decisoes ? (
-          <Skeleton className="h-16 w-full" />
-        ) : decisoes.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nenhuma decisão registrada.</p>
-        ) : (
-          <ul className="divide-y">
-            {decisoes.map((d) => (
-              <li key={d.id} className="grid gap-1 py-3 text-sm first:pt-0">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Badge variant={resultadoVariant[d.resultado_decisao]}>
-                      {resultadoLabel[d.resultado_decisao]}
-                    </Badge>
-                    <span className="font-medium">{rotuloTipoDecisao(d.tipo_decisao)}</span>
-                  </div>
-                  <span className="text-xs text-muted-foreground">
-                    {d.pessoa.nome} · {formatarData(d.data)}
-                  </span>
-                </div>
-                <p className="break-words whitespace-pre-line text-muted-foreground">
+    <Secao
+      titulo="Decisões de governança"
+      descricao="Histórico imutável: decisões não podem ser editadas nem removidas."
+      acoes={
+        podeDecidir && (
+          <Button variant="outline" onClick={() => onRegistrandoChange(true)}>
+            Registrar decisão
+          </Button>
+        )
+      }
+    >
+      {erro ? (
+        <ErroBanner mensagem={erro} onRetry={onChange} />
+      ) : !decisoes ? (
+        <Skeleton className="h-16 w-full" />
+      ) : decisoes.length === 0 ? (
+        <Mensagem titulo="Nenhuma decisão registrada" className="pt-2 pb-6">
+          Aprovar o ativo ou aceitar o risco é o que conclui o inventário.
+        </Mensagem>
+      ) : (
+        <ol className="-mt-4 divide-y">
+          {decisoes.map((d) => (
+            <li key={d.id} className="grid gap-x-8 gap-y-2 py-5 sm:grid-cols-[8.5rem_minmax(0,1fr)]">
+              <time dateTime={d.data} className="text-muted-foreground tabular-nums">
+                {formatarData(d.data)}
+              </time>
+              <div className="grid gap-1.5">
+                <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <Badge variant={resultadoVariant[d.resultado_decisao]} className="font-medium">
+                    {resultadoLabel[d.resultado_decisao]}
+                  </Badge>
+                  <span className="text-muted-foreground">{rotuloTipoDecisao(d.tipo_decisao)}</span>
+                </p>
+                <p className="max-w-2xl text-base break-words whitespace-pre-line">
                   {d.justificativa}
                 </p>
-              </li>
-            ))}
-          </ul>
-        )}
+                <p className="text-xs text-muted-foreground">Registrada por {d.pessoa.nome}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
 
-        {!podeDecidir && (
-          <p className="text-xs text-muted-foreground">
-            {ativo.situacao === "Descontinuado"
-              ? "Ativo descontinuado não recebe novas decisões."
-              : "Apenas o Owner do ativo (ou um Admin) registra decisões."}
-          </p>
-        )}
-      </CardContent>
+      {!podeDecidir && (
+        <p className="border-t pt-4 text-xs text-muted-foreground">
+          {ativo.situacao === "Descontinuado"
+            ? "Ativo descontinuado não recebe novas decisões."
+            : "Apenas o Owner do ativo (ou um Admin) registra decisões."}
+        </p>
+      )}
 
-      <FormDialog aberto={registrando} onAbertoChange={setRegistrando}>
+      <FormDialog aberto={registrando} onAbertoChange={onRegistrandoChange}>
         <DecisaoForm
           ativo={ativo}
           onSalvo={() => {
-            setRegistrando(false)
+            onRegistrandoChange(false)
             onChange() // a situação do ativo pode ter mudado
           }}
         />
       </FormDialog>
-    </Card>
+    </Secao>
   )
 }
 
@@ -117,9 +120,9 @@ function DecisaoForm({ ativo, onSalvo }: { ativo: AtivoDetalhe; onSalvo: () => v
   const { valores, set } = form
   const [confirmando, setConfirmando] = useState(false)
 
+  const rascunho = ativo.situacao === "Rascunho"
   const resultado = valores.resultado_decisao as ResultadoDecisao | ""
-  const inventaria =
-    ativo.situacao === "Rascunho" && (resultado === "Aprovado" || resultado === "Risco_Aceito")
+  const inventaria = rascunho && (resultado === "Aprovado" || resultado === "Risco_Aceito")
   // A API recusa a aprovação (409) enquanto faltar resposta.
   const impedida = inventaria && ativo.pendencias.includes("sem_questionario")
 
@@ -136,45 +139,45 @@ function DecisaoForm({ ativo, onSalvo }: { ativo: AtivoDetalhe; onSalvo: () => v
         impedida || !valores.tipo_decisao || !resultado || !valores.justificativa.trim()
       }
     >
-      <div className="grid gap-5 sm:grid-cols-2">
-        <SelectField
-          id="tipo_decisao"
-          label="Tipo de decisão"
-          required
-          options={tiposDecisao}
-          value={valores.tipo_decisao}
-          onChange={set("tipo_decisao")}
-        />
-        <SelectField
-          id="resultado_decisao"
-          label="Resultado"
-          required
-          options={opcoesResultado}
-          value={resultado}
-          onChange={set("resultado_decisao")}
-        />
-      </div>
+      <EscolhaField
+        id="tipo_decisao"
+        label="Tipo de decisão"
+        required
+        options={tiposDecisao}
+        value={valores.tipo_decisao}
+        onChange={set("tipo_decisao")}
+      />
+      <EscolhaField
+        id="resultado_decisao"
+        label="Resultado"
+        required
+        options={(Object.keys(resultadoLabel) as ResultadoDecisao[]).map((r) => ({
+          value: r,
+          label: resultadoLabel[r],
+          descricao: rascunho ? efeitoNoRascunho[r] : undefined,
+        }))}
+        value={resultado}
+        onChange={set("resultado_decisao")}
+        descricao={rascunho ? undefined : "O ativo já está inventariado: a situação dele não muda."}
+      />
+      {impedida && (
+        <p
+          role="alert"
+          className="surgir rounded-lg bg-tone-atencao-fundo px-4 py-3 text-tone-atencao"
+        >
+          Para {resultado === "Aprovado" ? "aprovar" : "aceitar o risco"}, complete antes o
+          questionário de avaliação.
+        </p>
+      )}
       <AreaTextoField
         id="justificativa"
         label="Justificativa"
         required
-        rows={4}
+        rows={3}
         placeholder="Explique o motivo da decisão..."
         value={valores.justificativa}
         onChange={set("justificativa")}
       />
-      {impedida ? (
-        <p role="alert" className="rounded-lg bg-tone-atencao-fundo p-3 text-sm text-tone-atencao">
-          Para {resultado === "Aprovado" ? "aprovar" : "aceitar o risco"}, complete antes o
-          questionário de avaliação.
-        </p>
-      ) : (
-        inventaria && (
-          <p className="text-sm text-muted-foreground">
-            Com este resultado, o ativo passa de Rascunho para Inventariado.
-          </p>
-        )
-      )}
 
       <ConfirmarDialog
         aberto={confirmando}

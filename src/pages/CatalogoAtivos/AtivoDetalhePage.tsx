@@ -1,27 +1,23 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router"
-import { Archive, ArrowLeft, Pencil, Route, Trash2 } from "lucide-react"
+import { Archive, Trash2 } from "lucide-react"
 import { ConfirmarDialog } from "@/components/common/ConfirmarDialog"
 import { ErroBanner } from "@/components/common/ErroBanner"
 import { MenuDeAcoes } from "@/components/common/MenuDeAcoes"
-import { PageHeader } from "@/components/common/PageHeader"
+import { Nivel } from "@/components/common/Nivel"
+import { Conteudo, PageHeader } from "@/components/common/PageHeader"
+import { Secao } from "@/components/common/Secao"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs"
 import { useAuth } from "@/contexts/AuthContext"
 import { useTitulo } from "@/hooks/use-titulo"
-import { criticidadeLabel, criticidadeVariant, formatarData, situacaoVariant } from "@/lib/ativos"
+import { ABA_DO_PASSO, type Aba, type ChavePasso } from "@/lib/andamento"
+import { formatarData, situacaoVariant } from "@/lib/ativos"
 import { avisar } from "@/lib/avisos"
+import { cn } from "@/lib/utils"
 import {
   buscarAtivo,
   descontinuarAtivo,
@@ -29,25 +25,27 @@ import {
   listarDecisoes,
 } from "@/services/ativosService"
 import { mensagemDeErroApi } from "@/services/erros"
-import type { AtivoDetalhe, Decisao } from "@/types"
+import type { AtivoDetalhe, Decisao, SituacaoAtivo } from "@/types"
 import { DecisoesCard } from "./detalhe/DecisoesCard"
 import { PapeisCard } from "./detalhe/PapeisCard"
-import { ProgressoDoAtivo, type Aba } from "./detalhe/ProgressoDoAtivo"
 import { QuestionarioCard } from "./detalhe/QuestionarioCard"
 import { RecomendacaoCard } from "./detalhe/RecomendacaoCard"
+import { TopoDoAtivo } from "./detalhe/TopoDoAtivo"
 import { TrilhaDialog } from "./detalhe/TrilhaDialog"
 import { EditarAtivoDialog } from "./EditarAtivoDialog"
 
 const ABAS: Aba[] = ["geral", "papeis", "questionario", "decisoes"]
 
-function Informacao({ rotulo, children }: { rotulo: string; children: ReactNode }) {
-  return (
-    <div className="grid content-start gap-1">
-      <dt className="text-xs text-muted-foreground">{rotulo}</dt>
-      <dd className="text-sm break-words whitespace-pre-line">{children || "—"}</dd>
-    </div>
-  )
+type Dialogo = "editar" | "trilha" | "papel" | "decisao" | "descontinuar" | "excluir"
+
+/** O que a lista de onde a pessoa veio já sabia sobre o ativo. */
+interface Origem {
+  consulta?: string
+  nome?: string
+  situacao?: SituacaoAtivo
 }
+
+const semMovimento = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 
 export default function AtivoDetalhePage() {
   const { id = "" } = useParams()
@@ -59,16 +57,18 @@ function DetalheDoAtivo({ id }: { id: string }) {
   const { usuario } = useAuth()
   const navigate = useNavigate()
   const { state } = useLocation()
+  const origem = state as Origem | null
   const [params, setParams] = useSearchParams()
   const [ativo, setAtivo] = useState<AtivoDetalhe | null>(null)
   const [decisoes, setDecisoes] = useState<Decisao[] | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [erroDecisoes, setErroDecisoes] = useState<string | null>(null)
-  const [dialogo, setDialogo] = useState<"editar" | "trilha" | "descontinuar" | "excluir" | null>(
-    null,
-  )
+  const [dialogo, setDialogo] = useState<Dialogo | null>(null)
   const [questionarioAlterado, setQuestionarioAlterado] = useState(false)
-  useTitulo(ativo?.nome)
+  const [respondidas, setRespondidas] = useState(0)
+  const inicioDasAbas = useRef<HTMLDivElement>(null)
+  const nome = ativo?.nome ?? origem?.nome
+  useTitulo(nome)
 
   const carregar = useCallback(
     async (signal?: AbortSignal) => {
@@ -102,193 +102,252 @@ function DetalheDoAtivo({ id }: { id: string }) {
     return () => controller.abort()
   }, [carregar])
 
-  const consulta = (state as { consulta?: string } | null)?.consulta ?? ""
-  const catalogo = `/catalogo-ativos${consulta}`
-  const voltar = (
-    <Button variant="outline" nativeButton={false} render={<Link to={catalogo} />}>
-      <ArrowLeft /> Voltar ao catálogo
-    </Button>
-  )
+  const recarregar = () => void carregar()
+  const catalogo = `/catalogo-ativos${origem?.consulta ?? ""}`
 
-  if (!ativo) {
+  if (!ativo && erro) {
     return (
-      <>
-        <PageHeader title="Detalhe do ativo" actions={voltar} />
-        {erro ? <ErroBanner mensagem={erro} onRetry={() => void carregar()} /> : <Carregando />}
-      </>
+      <Conteudo>
+        <PageHeader title={nome ?? "Detalhe do ativo"} />
+        <ErroBanner mensagem={erro} onRetry={recarregar} />
+        <div>
+          <Button
+            variant="outline"
+            nativeButton={false}
+            render={<Link to={catalogo} viewTransition />}
+          >
+            Voltar ao catálogo
+          </Button>
+        </div>
+      </Conteudo>
     )
   }
 
   // Espelha as regras do backend (a API continua sendo a autoridade: 403 se divergir).
   const admin = usuario?.papel_sistema === "Admin"
-  const meusPapeis = ativo.papel_ativo
+  const meusPapeis = (ativo?.papel_ativo ?? [])
     .filter((p) => p.pessoa_id === usuario?.id)
     .map((p) => p.tipo_papel)
-  const emUso = ativo.situacao !== "Descontinuado"
+  const emUso = !!ativo && ativo.situacao !== "Descontinuado"
   const ehOwner = admin || meusPapeis.includes("Owner")
   const podeGerir = emUso && ehOwner
   const podeEditar = emUso && (ehOwner || meusPapeis.includes("Responsavel_Tecnico"))
   // Só dá para excluir sem histórico; enquanto ele não carrega, a ação fica indisponível.
   const podeExcluir = admin && decisoes?.length === 0
 
-  const recarregar = () => void carregar()
   const fechar = () => setDialogo(null)
   const parametro = params.get("aba") as Aba
   const aba = ABAS.includes(parametro) ? parametro : "geral"
-  const abrirAba = (nova: Aba) =>
-    setParams(nova === "geral" ? {} : { aba: nova }, { replace: true, state })
+
+  /** Abre a aba e a deixa à vista quando ela já rolou para fora ou veio do topo da página. */
+  const abrirAba = (nova: Aba, rolar = false) => {
+    setParams(nova === "geral" ? {} : { aba: nova }, {
+      replace: true,
+      state,
+      preventScrollReset: true,
+    })
+    const inicio = inicioDasAbas.current
+    if (inicio && (rolar || inicio.getBoundingClientRect().top < 64)) {
+      inicio.scrollIntoView({ behavior: rolar && !semMovimento() ? "smooth" : "instant" })
+    }
+  }
+
+  /** Leva direto ao que resolve o passo: o diálogo, ou o questionário. */
+  const resolver = (passo: ChavePasso) => {
+    abrirAba(ABA_DO_PASSO[passo], passo === "questionario")
+    if (passo === "owner") setDialogo("papel")
+    if (passo === "decisao") setDialogo("decisao")
+  }
+
+  const topo = (
+    <TopoDoAtivo
+      id={id}
+      nome={nome}
+      situacao={ativo?.situacao ?? origem?.situacao}
+      ativo={ativo}
+      decisoes={decisoes}
+      respondidas={respondidas}
+      pode={{ owner: podeGerir, questionario: podeEditar, decisao: podeGerir }}
+      catalogo={catalogo}
+      onResolver={resolver}
+      onAbrirAba={(nova) => abrirAba(nova, true)}
+      acoes={
+        podeEditar ? (
+          <>
+            <Button variant="outline" onClick={() => setDialogo("editar")}>
+              Editar
+            </Button>
+            <MenuDeAcoes rotulo="Mais ações do ativo" variant="outline">
+              <DropdownMenuItem onClick={() => setDialogo("descontinuar")}>
+                <Archive /> Descontinuar
+              </DropdownMenuItem>
+              {podeExcluir && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem variant="destructive" onClick={() => setDialogo("excluir")}>
+                    <Trash2 /> Excluir
+                  </DropdownMenuItem>
+                </>
+              )}
+            </MenuDeAcoes>
+          </>
+        ) : (
+          // Ativo descontinuado: excluir é tudo o que resta a um Admin.
+          podeExcluir && (
+            <Button variant="outline" onClick={() => setDialogo("excluir")}>
+              <Trash2 /> Excluir
+            </Button>
+          )
+        )
+      }
+    />
+  )
+
+  if (!ativo) {
+    return (
+      <>
+        {topo}
+        <Carregando />
+      </>
+    )
+  }
+
   const trilha = ativo.motor_enquadramento
 
   return (
     <>
-      <PageHeader
-        title={ativo.nome}
-        description={`${ativo.dominio.nome} · ${ativo.tipo_componente}`}
-        actions={
-          <>
-            {voltar}
-            {podeEditar && (
-              <Button onClick={() => setDialogo("editar")}>
-                <Pencil /> Editar
-              </Button>
-            )}
-            {(podeEditar || podeExcluir) && (
-              <MenuDeAcoes rotulo="Mais ações do ativo">
-                {podeEditar && (
-                  <DropdownMenuItem onClick={() => setDialogo("descontinuar")}>
-                    <Archive /> Descontinuar
-                  </DropdownMenuItem>
+      {topo}
+
+      <Tabs value={aba} onValueChange={(v) => abrirAba(v as Aba)} className="gap-0">
+        <div ref={inicioDasAbas} className="scroll-mt-16" />
+        <div className="sticky top-16 z-20 border-b bg-background">
+          <div className="miolo">
+            <TabsList aria-label="Seções do ativo" className="-mb-px gap-5 border-none sm:gap-7">
+              <TabsTab value="geral">Visão geral</TabsTab>
+              <TabsTab value="papeis">
+                Papéis <Contagem n={ativo.papel_ativo.length} />
+              </TabsTab>
+              <TabsTab value="questionario">
+                Questionário
+                {questionarioAlterado && (
+                  <span
+                    role="img"
+                    aria-label="Alterações não salvas"
+                    className="acender size-2 rounded-full bg-tone-atencao-ponto"
+                  />
                 )}
-                {podeEditar && podeExcluir && <DropdownMenuSeparator />}
-                {podeExcluir && (
-                  <DropdownMenuItem variant="destructive" onClick={() => setDialogo("excluir")}>
-                    <Trash2 /> Excluir
-                  </DropdownMenuItem>
-                )}
-              </MenuDeAcoes>
+              </TabsTab>
+              <TabsTab value="decisoes">
+                Decisões {decisoes && <Contagem n={decisoes.length} />}
+              </TabsTab>
+            </TabsList>
+          </div>
+        </div>
+
+        <Conteudo className="gap-x-16 gap-y-12 pb-24 lg:grid-cols-[minmax(0,1fr)_15rem]">
+          <div className="min-w-0">
+            {erro && (
+              <div className="pb-8">
+                <ErroBanner mensagem={erro} onRetry={recarregar} />
+              </div>
             )}
-          </>
-        }
-      />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge variant={situacaoVariant[ativo.situacao]}>{ativo.situacao}</Badge>
-        {ativo.criticidade && (
-          <Badge variant={criticidadeVariant[ativo.criticidade]}>
-            Criticidade {criticidadeLabel[ativo.criticidade].toLowerCase()}
-          </Badge>
-        )}
-        {trilha && <Badge variant="outline">Trilha {trilha.trilha_governanca}</Badge>}
-        {ativo.pendencias.includes("sem_owner") && <Badge variant="perigo">Sem Owner</Badge>}
-      </div>
-
-      {erro && <ErroBanner mensagem={erro} onRetry={recarregar} />}
-
-      {emUso ? (
-        <ProgressoDoAtivo ativo={ativo} aba={aba} onAbrirAba={abrirAba} />
-      ) : (
-        <p className="rounded-lg border bg-muted/50 p-3 text-sm">
-          Este ativo foi descontinuado e está disponível só para consulta.
-        </p>
-      )}
-
-      <Tabs value={aba} onValueChange={(v) => abrirAba(v as Aba)}>
-        <TabsList aria-label="Seções do ativo">
-          <TabsTab value="geral">Visão geral</TabsTab>
-          <TabsTab value="papeis">
-            Papéis <Contagem n={ativo.papel_ativo.length} />
-          </TabsTab>
-          <TabsTab value="questionario">
-            Questionário
-            {questionarioAlterado && (
-              <span
-                role="img"
-                aria-label="Alterações não salvas"
-                className="size-2 rounded-full bg-tone-atencao"
+            <TabsPanel value="geral" className="grid gap-12">
+              <RecomendacaoCard
+                ativo={ativo}
+                podeDecidir={podeGerir}
+                onResposta={recarregar}
+                versao={`${ativo.papel_ativo.map((p) => p.id).join(",")}|${ativo.contextualizacao_avaliacao?.updated_at ?? ""}`}
               />
-            )}
-          </TabsTab>
-          <TabsTab value="decisoes">
-            Decisões {decisoes && <Contagem n={decisoes.length} />}
-          </TabsTab>
-        </TabsList>
-
-        <TabsPanel value="geral" className="grid gap-4">
-          <RecomendacaoCard
-            ativo={ativo}
-            podeDecidir={podeGerir}
-            onResposta={recarregar}
-            versao={`${ativo.papel_ativo.map((p) => p.id).join(",")}|${ativo.contextualizacao_avaliacao?.updated_at ?? ""}`}
-          />
-          <Card>
-            <CardHeader>
-              <CardTitle>Informações</CardTitle>
-              <CardDescription>
-                Cadastrado em {formatarData(ativo.created_at)}. Última alteração em{" "}
-                {formatarData(ativo.updated_at)}.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <dl className="grid gap-4 sm:grid-cols-2">
-                <Informacao rotulo="Descrição">{ativo.descricao}</Informacao>
-                <Informacao rotulo="Objetivo">{ativo.objetivo}</Informacao>
-                <Informacao rotulo="Criticidade">
-                  {ativo.criticidade ? criticidadeLabel[ativo.criticidade] : "Não classificada"}
-                </Informacao>
-                <Informacao rotulo="Usa cloud">{ativo.usa_cloud ? "Sim" : "Não"}</Informacao>
-              </dl>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>Trilha de governança</CardTitle>
-              <CardDescription>
-                {trilha
-                  ? `Definida em ${formatarData(trilha.data_calculo)}.`
-                  : "Ainda não definida. Um Admin define a trilha manualmente."}
-              </CardDescription>
-              {admin && emUso && (
-                <CardAction>
-                  <Button variant="outline" onClick={() => setDialogo("trilha")}>
-                    <Route /> {trilha ? "Alterar" : "Definir trilha"}
-                  </Button>
-                </CardAction>
-              )}
-            </CardHeader>
-            {trilha && (
-              <CardContent>
-                <dl className="grid gap-4 sm:grid-cols-2">
-                  <Informacao rotulo="Trilha">{trilha.trilha_governanca}</Informacao>
-                  <Informacao rotulo="Explicação">{trilha.explicacao_enquadramento}</Informacao>
+              <Secao titulo="Sobre o ativo">
+                <dl className="grid max-w-2xl gap-6">
+                  <Informacao rotulo="O que é">{ativo.descricao}</Informacao>
+                  <Informacao rotulo="Objetivo">{ativo.objetivo}</Informacao>
                 </dl>
-              </CardContent>
-            )}
-          </Card>
-        </TabsPanel>
+              </Secao>
+              <Secao
+                titulo="Trilha de governança"
+                acoes={
+                  admin &&
+                  emUso && (
+                    <Button variant="outline" onClick={() => setDialogo("trilha")}>
+                      {trilha ? "Alterar" : "Definir trilha"}
+                    </Button>
+                  )
+                }
+              >
+                {trilha ? (
+                  <div className="grid max-w-2xl gap-1.5">
+                    <p className="titulo-item">Trilha {trilha.trilha_governanca}</p>
+                    {trilha.explicacao_enquadramento && (
+                      <p className="text-base break-words whitespace-pre-line">
+                        {trilha.explicacao_enquadramento}
+                      </p>
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                      Definida em {formatarData(trilha.data_calculo)}.
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground">
+                    Ainda não definida. Um Admin define a trilha manualmente.
+                  </p>
+                )}
+              </Secao>
+            </TabsPanel>
 
-        <TabsPanel value="papeis">
-          <PapeisCard ativo={ativo} podeEditar={podeGerir} onChange={recarregar} />
-        </TabsPanel>
+            <TabsPanel value="papeis">
+              <PapeisCard
+                ativo={ativo}
+                podeEditar={podeGerir}
+                onChange={recarregar}
+                adicionando={dialogo === "papel"}
+                onAdicionandoChange={(aberto) => setDialogo(aberto ? "papel" : null)}
+              />
+            </TabsPanel>
 
-        {/* Continua montado: trocar de aba não descarta respostas ainda não salvas. */}
-        <TabsPanel value="questionario" keepMounted>
-          <QuestionarioCard
-            ativo={ativo}
-            podeEditar={podeEditar}
-            onChange={recarregar}
-            onAlterado={setQuestionarioAlterado}
-          />
-        </TabsPanel>
+            {/* Continua montado: trocar de aba não descarta respostas ainda não salvas. */}
+            <TabsPanel value="questionario" keepMounted>
+              <QuestionarioCard
+                ativo={ativo}
+                podeEditar={podeEditar}
+                onChange={recarregar}
+                onAlterado={setQuestionarioAlterado}
+                onRespondidas={setRespondidas}
+              />
+            </TabsPanel>
 
-        <TabsPanel value="decisoes">
-          <DecisoesCard
-            ativo={ativo}
-            decisoes={decisoes}
-            erro={erroDecisoes}
-            podeDecidir={podeGerir}
-            onChange={recarregar}
-          />
-        </TabsPanel>
+            <TabsPanel value="decisoes">
+              <DecisoesCard
+                ativo={ativo}
+                decisoes={decisoes}
+                erro={erroDecisoes}
+                podeDecidir={podeGerir}
+                onChange={recarregar}
+                registrando={dialogo === "decisao"}
+                onRegistrandoChange={(aberto) => setDialogo(aberto ? "decisao" : null)}
+              />
+            </TabsPanel>
+          </div>
+
+          {/* No celular, a ficha faz parte da visão geral. */}
+          <aside className={cn("lg:sticky lg:top-36 lg:self-start", aba !== "geral" && "max-lg:hidden")}>
+            <Secao titulo="Ficha">
+              <dl className="grid gap-5 max-lg:grid-cols-2">
+                <Informacao rotulo="Situação">
+                  <Badge variant={situacaoVariant[ativo.situacao]}>{ativo.situacao}</Badge>
+                </Informacao>
+                <Informacao rotulo="Criticidade">
+                  <Nivel criticidade={ativo.criticidade} className="text-foreground" />
+                </Informacao>
+                <Informacao rotulo="Trilha">{trilha?.trilha_governanca ?? "Não definida"}</Informacao>
+                <Informacao rotulo="Usa cloud">{ativo.usa_cloud ? "Sim" : "Não"}</Informacao>
+                <Informacao rotulo="Cadastrado em">{formatarData(ativo.created_at)}</Informacao>
+                <Informacao rotulo="Última alteração">{formatarData(ativo.updated_at)}</Informacao>
+              </dl>
+            </Secao>
+          </aside>
+        </Conteudo>
       </Tabs>
 
       <EditarAtivoDialog
@@ -334,15 +393,30 @@ function DetalheDoAtivo({ id }: { id: string }) {
   )
 }
 
+function Informacao({ rotulo, children }: { rotulo: string; children: ReactNode }) {
+  return (
+    <div className="grid content-start gap-0.5">
+      <dt className="text-xs text-muted-foreground">{rotulo}</dt>
+      <dd className="break-words whitespace-pre-line">
+        {children || <span className="text-muted-foreground">Não informado</span>}
+      </dd>
+    </div>
+  )
+}
+
+/** No celular, sobra espaço só para o nome das abas. */
 const Contagem = ({ n }: { n: number }) => (
-  <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">{n}</span>
+  <span className="font-sans font-normal text-muted-foreground tabular-nums max-sm:hidden">{n}</span>
 )
 
 const Carregando = () => (
-  <div role="status" className="grid gap-4">
+  <Conteudo role="status" className="pt-8">
     <span className="sr-only">Carregando...</span>
-    <Skeleton className="h-24 w-full" />
-    <Skeleton className="h-10 w-full max-w-md" />
-    <Skeleton className="h-56 w-full" />
-  </div>
+    <div className="grid max-w-2xl gap-4">
+      <Skeleton className="h-6 w-40" />
+      <Skeleton className="h-4 w-full" />
+      <Skeleton className="h-4 w-4/5" />
+      <Skeleton className="h-4 w-2/3" />
+    </div>
+  </Conteudo>
 )

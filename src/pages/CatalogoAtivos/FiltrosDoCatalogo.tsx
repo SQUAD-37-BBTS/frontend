@@ -1,200 +1,239 @@
-import { useState, type ReactNode } from "react"
-import { SlidersHorizontal, X } from "lucide-react"
-import { BuscaField } from "@/components/common/BuscaField"
-import { SelectField } from "@/components/common/SelectField"
+import { useEffect, useState } from "react"
+import { Collapsible } from "@base-ui/react/collapsible"
+import { X } from "lucide-react"
+import { Atalho, Atalhos } from "@/components/common/Atalho"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { useAuth } from "@/contexts/AuthContext"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { useResumo } from "@/hooks/use-resumo"
-import { opcoesCriticidade, opcoesPapel, opcoesSituacao, trilhas } from "@/lib/ativos"
-import { FILTROS_CATALOGO } from "@/lib/catalogo"
-import { cn } from "@/lib/utils"
-import { fonteDominios, fontePessoas } from "@/services/opcoes"
+import { criticidadeLabel, papelLabel } from "@/lib/ativos"
+import { FILTROS_CATALOGO, type FiltroCatalogo, type FiltrosDoEndereco } from "@/lib/catalogo"
+import { fonteDominios, fontePessoas, type FonteDeOpcoes } from "@/services/opcoes"
+import type { Criticidade, TipoPapel } from "@/types"
+import { CamposDeFiltro } from "./CamposDeFiltro"
 
-type Filtro = (typeof FILTROS_CATALOGO)[number]
-type Filtros = Partial<Record<Filtro, string>>
+export const BOTAO_FILTROS = "abrir-filtros"
+export const PAINEL_FILTROS = "filtros-do-catalogo"
 
-const opcoesCloud = [
-  { value: "true", label: "Usa cloud" },
-  { value: "false", label: "Não usa cloud" },
-]
+export const SEM_FILTROS = Object.fromEntries(
+  FILTROS_CATALOGO.map((f) => [f, undefined]),
+) as FiltrosDoEndereco
 
-const opcoesTrilha = trilhas.map((t) => ({ value: t, label: t }))
-
-interface Props {
-  filtros: Filtros
-  setFiltros: (mudancas: Filtros) => void
+/** Texto da etiqueta de cada filtro. Domínio e pessoa mostram o nome do registro. */
+const textoDoFiltro: Record<Exclude<FiltroCatalogo, "dominio_id" | "pessoa_id">, (v: string) => string> = {
+  situacao: (v) => `Situação: ${v}`,
+  criticidade: (v) => `Criticidade: ${criticidadeLabel[v as Criticidade] ?? v}`,
+  trilha: (v) => `Trilha: ${v}`,
+  usa_cloud: (v) => (v === "true" ? "Usa cloud" : "Não usa cloud"),
+  tipo_papel: (v) => `Papel: ${papelLabel[v as TipoPapel] ?? v}`,
+  sem_owner: () => "Com Owner",
+  sem_questionario: () => "Questionário incompleto",
 }
 
-/** Atalhos com contagem e, sob demanda, todos os filtros da API. */
-export function FiltrosDoCatalogo({ filtros, setFiltros }: Props) {
+interface Props {
+  filtros: FiltrosDoEndereco
+  setFiltros: (mudancas: FiltrosDoEndereco) => void
+  /** Todos os filtros à vista: painel no computador, folha no celular. */
+  aberto: boolean
+  onAbertoChange: (aberto: boolean) => void
+  /** Ativos na consulta atual. Ausente enquanto ela carrega. */
+  total?: number
+}
+
+/** Atalhos com contagem, o que está aplicado e, sob demanda, todos os filtros da API. */
+export function FiltrosDoCatalogo({ filtros, setFiltros, aberto, onAbertoChange, total }: Props) {
   const { usuario } = useAuth()
+  const celular = useIsMobile()
   const { resumo } = useResumo({ dominioId: filtros.dominio_id })
   const pendencias = resumo?.pendencias
-  const aplicados = FILTROS_CATALOGO.filter((f) => filtros[f])
-  const meus = !!usuario && filtros.pessoa_id === usuario.id
 
-  // Quem chega por um link vê o que está filtrado, mesmo fora dos atalhos.
-  const [aberto, setAberto] = useState(() =>
-    aplicados.some(
-      (f) =>
-        !(
-          f === "sem_owner" ||
-          f === "sem_questionario" ||
-          (f === "situacao" && filtros.situacao === "Rascunho") ||
-          (f === "pessoa_id" && meus)
-        ),
-    ),
+  const meus = !!usuario && filtros.pessoa_id === usuario.id
+  const semOwner = filtros.sem_owner === "true"
+  const semQuestionario = filtros.sem_questionario === "true"
+  const rascunho = filtros.situacao === "Rascunho"
+
+  const aplicados = FILTROS_CATALOGO.filter((f) => filtros[f])
+  // O que um atalho ligado já mostra não precisa de etiqueta.
+  const etiquetas = aplicados.filter(
+    (f) =>
+      !(
+        (f === "pessoa_id" && meus) ||
+        (f === "sem_owner" && semOwner) ||
+        (f === "sem_questionario" && semQuestionario) ||
+        (f === "situacao" && rascunho)
+      ),
   )
 
-  /** Liga o filtro, ou desliga se já estava ligado. */
-  const alternar = (filtro: Filtro, valor: string) =>
-    setFiltros({ [filtro]: filtros[filtro] === valor ? undefined : valor })
+  // O botão clicado some da tela: o foco segue para o botão dos filtros.
+  const devolverFoco = () => document.getElementById(BOTAO_FILTROS)?.focus()
+  const remover = (filtro: FiltroCatalogo) => {
+    // A API só aplica o papel junto de uma pessoa.
+    setFiltros({ [filtro]: undefined, ...(filtro === "pessoa_id" && { tipo_papel: undefined }) })
+    devolverFoco()
+  }
+  const limpar = () => setFiltros(SEM_FILTROS)
+
+  const campos = <CamposDeFiltro filtros={filtros} setFiltros={setFiltros} />
 
   return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Atalho
-          ligado={meus}
-          onClick={() =>
-            setFiltros({ pessoa_id: meus ? undefined : usuario?.id, tipo_papel: undefined })
-          }
-        >
-          Meus ativos
-        </Atalho>
-        <Atalho
-          ligado={filtros.sem_owner === "true"}
-          total={pendencias?.sem_owner}
-          onClick={() => alternar("sem_owner", "true")}
-        >
-          Sem Owner
-        </Atalho>
-        <Atalho
-          ligado={filtros.sem_questionario === "true"}
-          total={pendencias?.sem_questionario}
-          onClick={() => alternar("sem_questionario", "true")}
-        >
-          Questionário incompleto
-        </Atalho>
-        <Atalho
-          ligado={filtros.situacao === "Rascunho"}
-          total={pendencias?.aguardando_decisao}
-          onClick={() => alternar("situacao", "Rascunho")}
-        >
-          Aguardando decisão
-        </Atalho>
-
-        <div className="flex items-center gap-1 sm:ml-auto">
-          {aplicados.length > 0 && (
-            <Button
-              variant="ghost"
-              onClick={() =>
-                setFiltros(Object.fromEntries(FILTROS_CATALOGO.map((f) => [f, undefined])) as Filtros)
-              }
-            >
-              <X /> Limpar filtros
-            </Button>
-          )}
-          <Button
-            variant="outline"
-            aria-expanded={aberto}
-            aria-controls="filtros-do-catalogo"
-            onClick={() => setAberto((a) => !a)}
+    <div>
+      <div className="grid gap-3 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+        <Atalhos>
+          <Atalho
+            ligado={meus}
+            onClick={() =>
+              setFiltros({ pessoa_id: meus ? undefined : usuario?.id, tipo_papel: undefined })
+            }
           >
-            <SlidersHorizontal /> Filtros{aplicados.length > 0 && ` (${aplicados.length})`}
-          </Button>
-        </div>
+            Meus ativos
+          </Atalho>
+          <Atalho
+            ligado={semOwner}
+            total={pendencias?.sem_owner}
+            onClick={() => setFiltros({ sem_owner: semOwner ? undefined : "true" })}
+          >
+            Sem Owner
+          </Atalho>
+          <Atalho
+            ligado={semQuestionario}
+            total={pendencias?.sem_questionario}
+            onClick={() => setFiltros({ sem_questionario: semQuestionario ? undefined : "true" })}
+          >
+            Questionário incompleto
+          </Atalho>
+          <Atalho
+            ligado={rascunho}
+            total={pendencias?.aguardando_decisao}
+            onClick={() => setFiltros({ situacao: rascunho ? undefined : "Rascunho" })}
+          >
+            Aguardando decisão
+          </Atalho>
+        </Atalhos>
+
+        {aplicados.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 sm:contents">
+            {etiquetas.map((f) =>
+              f === "dominio_id" ? (
+                <EtiquetaDeRegistro
+                  key={f}
+                  nome="Domínio"
+                  fonte={fonteDominios}
+                  id={filtros[f]!}
+                  onRemover={() => remover(f)}
+                />
+              ) : f === "pessoa_id" ? (
+                <EtiquetaDeRegistro
+                  key={f}
+                  nome="Pessoa"
+                  fonte={fontePessoas}
+                  id={filtros[f]!}
+                  onRemover={() => remover(f)}
+                />
+              ) : (
+                <Etiqueta
+                  key={f}
+                  texto={textoDoFiltro[f](filtros[f]!)}
+                  onRemover={() => remover(f)}
+                />
+              ),
+            )}
+            <Button
+              variant="link"
+              className="surgir px-2"
+              onClick={() => {
+                limpar()
+                devolverFoco()
+              }}
+            >
+              Limpar filtros
+            </Button>
+          </div>
+        )}
       </div>
 
-      {aberto && (
-        <div id="filtros-do-catalogo" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <BuscaField
-            id="filtro-dominio"
-            label="Domínio"
-            fonte={fonteDominios}
-            value={filtros.dominio_id ?? ""}
-            onChange={(v) => setFiltros({ dominio_id: v })}
-            placeholder="Todos"
-          />
-          <SelectField
-            id="filtro-situacao"
-            label="Situação"
-            options={opcoesSituacao}
-            value={filtros.situacao ?? ""}
-            onChange={(v) => setFiltros({ situacao: v })}
-            opcaoVazia="Todas"
-          />
-          <SelectField
-            id="filtro-criticidade"
-            label="Criticidade"
-            options={opcoesCriticidade}
-            value={filtros.criticidade ?? ""}
-            onChange={(v) => setFiltros({ criticidade: v })}
-            opcaoVazia="Todas"
-          />
-          <SelectField
-            id="filtro-trilha"
-            label="Trilha de governança"
-            options={opcoesTrilha}
-            value={filtros.trilha ?? ""}
-            onChange={(v) => setFiltros({ trilha: v })}
-            opcaoVazia="Todas"
-          />
-          <BuscaField
-            id="filtro-pessoa"
-            label="Pessoa"
-            fonte={fontePessoas}
-            value={filtros.pessoa_id ?? ""}
-            // A API só aplica o papel junto de uma pessoa.
-            onChange={(v) => setFiltros({ pessoa_id: v, ...(!v && { tipo_papel: undefined }) })}
-            placeholder="Qualquer pessoa"
-          />
-          <SelectField
-            id="filtro-papel"
-            label="Papel da pessoa"
-            options={opcoesPapel}
-            value={filtros.tipo_papel ?? ""}
-            onChange={(v) => setFiltros({ tipo_papel: v })}
-            opcaoVazia={filtros.pessoa_id ? "Qualquer papel" : "Escolha uma pessoa antes"}
-            disabled={!filtros.pessoa_id}
-          />
-          <SelectField
-            id="filtro-cloud"
-            label="Cloud"
-            options={opcoesCloud}
-            value={filtros.usa_cloud ?? ""}
-            onChange={(v) => setFiltros({ usa_cloud: v })}
-            opcaoVazia="Todos"
-          />
-        </div>
-      )}
+      <Collapsible.Root open={aberto && !celular}>
+        <Collapsible.Panel
+          id={PAINEL_FILTROS}
+          className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-250 data-ending-style:h-0 data-starting-style:h-0"
+        >
+          <div className="pt-4">
+            <div className="rounded-xl bg-sidebar p-6">{campos}</div>
+          </div>
+        </Collapsible.Panel>
+      </Collapsible.Root>
+
+      <Dialog open={aberto && celular} onOpenChange={onAbertoChange}>
+        <DialogContent className="overflow-hidden">
+          <DialogHeader>
+            <DialogTitle>Filtros</DialogTitle>
+          </DialogHeader>
+          <div className="-mx-5 min-h-0 overflow-y-auto overscroll-contain px-5 py-1">{campos}</div>
+          <DialogFooter>
+            {aplicados.length > 0 && (
+              <Button variant="outline" onClick={limpar}>
+                Limpar filtros
+              </Button>
+            )}
+            <Button onClick={() => onAbertoChange(false)}>
+              {total === undefined
+                ? "Ver ativos"
+                : total === 0
+                  ? "Nenhum ativo com estes filtros"
+                  : `Ver ${total} ativo${total === 1 ? "" : "s"}`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
 
-interface AtalhoProps {
-  ligado: boolean
-  total?: number
-  onClick: () => void
-  children: ReactNode
+/** Filtro aplicado. O botão inteiro o remove. */
+function Etiqueta({ texto, onRemover }: { texto: string; onRemover: () => void }) {
+  return (
+    <Button
+      variant="secondary"
+      aria-label={`Remover filtro ${texto}`}
+      className="surgir rounded-full pr-3 pl-4 font-sans font-normal md:h-9"
+      onClick={onRemover}
+    >
+      {texto} <X />
+    </Button>
+  )
 }
 
-function Atalho({ ligado, total, onClick, children }: AtalhoProps) {
+interface EtiquetaDeRegistroProps {
+  nome: string
+  fonte: FonteDeOpcoes<{ nome: string }>
+  id: string
+  onRemover: () => void
+}
+
+/** O endereço guarda só o id: o nome vem da API. */
+function EtiquetaDeRegistro({ nome, fonte, id, onRemover }: EtiquetaDeRegistroProps) {
+  const [registro, setRegistro] = useState<{ id: string; nome: string } | null>(null)
+  useEffect(() => {
+    let atual = true
+    fonte
+      .obter(id)
+      .then((o) => atual && setRegistro({ id, nome: o.dados.nome }))
+      .catch(() => atual && setRegistro({ id, nome: "não encontrado" }))
+    return () => {
+      atual = false
+    }
+  }, [fonte, id])
+
   return (
-    <button
-      type="button"
-      aria-pressed={ligado}
-      onClick={onClick}
-      className={cn(
-        "flex h-10 items-center gap-2 rounded-full border px-3.5 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:h-8",
-        ligado
-          ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
-          : "bg-background hover:bg-muted",
-      )}
-    >
-      {children}
-      {total !== undefined && (
-        <span className={cn("tabular-nums", !ligado && "text-muted-foreground")}>{total}</span>
-      )}
-    </button>
+    <Etiqueta
+      texto={registro?.id === id ? `${nome}: ${registro.nome}` : `${nome}...`}
+      onRemover={onRemover}
+    />
   )
 }

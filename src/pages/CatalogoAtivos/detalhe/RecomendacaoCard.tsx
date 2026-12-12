@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useState } from "react"
-import { Check, Lightbulb, X } from "lucide-react"
 import { ErroBanner } from "@/components/common/ErroBanner"
 import { FormDialog, FormularioModal } from "@/components/common/FormDialog"
 import { AreaTextoField } from "@/components/common/TextoField"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { useFormulario } from "@/hooks/use-formulario"
 import { formatarData } from "@/lib/ativos"
 import { avisar } from "@/lib/avisos"
@@ -52,47 +50,39 @@ export function RecomendacaoCard({ ativo, podeDecidir, onResposta, versao }: Pro
   const ultima = dados.ultima_resposta
   if (dados.respondida && ultima) {
     return (
-      <Card size="sm">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Lightbulb className="size-4" /> Recomendação{" "}
-            {ultima.tipo_decisao === "Recomendacao_Aceita" ? "aceita" : "rejeitada"}
-          </CardTitle>
-          <CardDescription>
-            {dados.texto} Respondida por {ultima.pessoa.nome} em {formatarData(ultima.data)}.
-          </CardDescription>
-        </CardHeader>
-      </Card>
+      <section className="grid max-w-2xl gap-1">
+        <h2 className="titulo-item">
+          Recomendação {ultima.tipo_decisao === "Recomendacao_Aceita" ? "aceita" : "rejeitada"}
+        </h2>
+        <p>{dados.texto}</p>
+        <p className="text-xs text-muted-foreground">
+          Respondida por {ultima.pessoa.nome} em {formatarData(ultima.data)}.
+        </p>
+      </section>
     )
   }
 
   return (
-    <Card className="ring-primary/40">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Lightbulb className="size-4 text-primary" /> Recomendação de governança
-        </CardTitle>
-        <CardDescription>
+    <section className="surgir grid gap-4 rounded-xl bg-accent p-5 sm:p-7">
+      <div className="grid gap-1">
+        <h2 className="titulo-secao">Recomendação de governança</h2>
+        <p className="text-xs text-muted-foreground">
           Sugestão automática com base no cadastro. A decisão é sempre do Owner e fica registrada.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        <p className="text-sm">{dados.texto}</p>
-        {podeDecidir ? (
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setAcao("Aceitar")}>
-              <Check /> Aceitar
-            </Button>
-            <Button variant="outline" onClick={() => setAcao("Rejeitar")}>
-              <X /> Rejeitar
-            </Button>
-          </div>
-        ) : (
-          <p className="text-xs text-muted-foreground">
-            Apenas o Owner do ativo (ou um Admin) aceita ou rejeita recomendações.
-          </p>
-        )}
-      </CardContent>
+        </p>
+      </div>
+      <p className="max-w-2xl text-base">{dados.texto}</p>
+      {podeDecidir ? (
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => setAcao("Aceitar")}>Aceitar</Button>
+          <Button variant="outline" onClick={() => setAcao("Rejeitar")}>
+            Rejeitar
+          </Button>
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          Apenas o Owner do ativo (ou um Admin) aceita ou rejeita recomendações.
+        </p>
+      )}
 
       <FormDialog aberto={acao !== null} onAbertoChange={(aberto) => !aberto && setAcao(null)}>
         {acao && (
@@ -108,7 +98,7 @@ export function RecomendacaoCard({ ativo, podeDecidir, onResposta, versao }: Pro
           />
         )}
       </FormDialog>
-    </Card>
+    </section>
   )
 }
 
@@ -150,7 +140,7 @@ function RespostaForm({ ativo, acao, texto, onSalvo }: RespostaFormProps) {
         value={form.valores.justificativa}
         onChange={form.set("justificativa")}
       />
-      <p className="text-sm text-muted-foreground">
+      <p className="text-muted-foreground">
         {acao === "Aceitar"
           ? "O histórico registrará uma adequação solicitada."
           : "O histórico registrará que o risco foi aceito."}{" "}

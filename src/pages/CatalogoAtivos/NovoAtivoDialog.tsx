@@ -1,10 +1,10 @@
 import { useState } from "react"
-import { Check, ChevronLeft, ChevronRight, Loader2, Plus } from "lucide-react"
+import { Plus } from "lucide-react"
 import { useNavigate } from "react-router"
 import { BuscaField } from "@/components/common/BuscaField"
 import { FormDialog, FormularioModal } from "@/components/common/FormDialog"
+import { Carregando } from "@/components/marca/Cinturao"
 import { Button } from "@/components/ui/button"
-import { Progress } from "@/components/ui/progress"
 import { useFormulario } from "@/hooks/use-formulario"
 import { papelDescricao } from "@/lib/ativos"
 import { alertar, avisar } from "@/lib/avisos"
@@ -40,7 +40,12 @@ const etapas = [
   },
 ]
 
-function NovoAtivoForm({ onCriado }: { onCriado: (id: string) => void }) {
+interface Criado {
+  id: string
+  nome: string
+}
+
+function NovoAtivoForm({ onCriado }: { onCriado: (ativo: Criado) => void }) {
   const [atual, setAtual] = useState(0)
   const form = useFormulario(vazio)
   const { valores, set } = form
@@ -72,32 +77,39 @@ function NovoAtivoForm({ onCriado }: { onCriado: (id: string) => void }) {
     } else {
       avisar("Ativo cadastrado. Agora responda o questionário.")
     }
-    onCriado(ativo.id)
+    onCriado({ id: ativo.id, nome: ativo.nome })
+  }
+
+  /** Voltar é livre; seguir exige os dados obrigatórios, que estão na primeira etapa. */
+  const irPara = (etapa: number) => {
+    const falta = etapa > atual ? faltaNoCadastro(valores) : null
+    form.setErro(falta)
+    if (!falta) setAtual(etapa)
   }
 
   const avancar = () => {
+    if (!ultima) return irPara(atual + 1)
     const falta = faltaNoCadastro(valores)
-    form.setErro(falta)
-    if (falta) return
-    if (ultima) void form.enviar(criar, "cadastrar o ativo")
-    else setAtual((e) => e + 1)
+    if (falta) return form.setErro(falta)
+    void form.enviar(criar, "cadastrar o ativo")
   }
 
   return (
     <FormularioModal
       titulo="Novo ativo"
-      descricao={`Etapa ${atual + 1} de ${etapas.length}: ${etapas[atual].title}`}
+      descricao={etapas[atual].description}
+      topo={<Etapas atual={atual} onIr={irPara} desabilitadas={form.enviando} />}
       onEnviar={avancar}
       onCancelar={form.cancelar}
       enviando={form.enviando}
       erro={form.erro}
       rotuloEnviar="Cadastrar ativo"
       rodape={
-        <>
+        <div className="flex w-full flex-wrap gap-2">
           <Button
             type="button"
             variant="ghost"
-            className="sm:mr-auto"
+            className="px-2 sm:mr-auto sm:-ml-2"
             onClick={form.cancelar}
             disabled={form.enviando}
           >
@@ -107,64 +119,18 @@ function NovoAtivoForm({ onCriado }: { onCriado: (id: string) => void }) {
             <Button
               type="button"
               variant="outline"
-              onClick={() => {
-                form.setErro(null)
-                setAtual((e) => e - 1)
-              }}
+              onClick={() => irPara(atual - 1)}
               disabled={form.enviando}
             >
-              <ChevronLeft /> Voltar
+              Voltar
             </Button>
           )}
-          <Button type="submit" disabled={form.enviando}>
-            {ultima ? (
-              <>
-                {form.enviando ? <Loader2 className="animate-spin" /> : <Check />} Cadastrar ativo
-              </>
-            ) : (
-              <>
-                Próximo <ChevronRight />
-              </>
-            )}
+          <Button type="submit" className="max-sm:flex-1" disabled={form.enviando}>
+            {form.enviando && <Carregando />} {ultima ? "Cadastrar ativo" : "Próximo"}
           </Button>
-        </>
+        </div>
       }
     >
-      <div className="grid gap-3">
-        <Progress
-          value={((atual + 1) / etapas.length) * 100}
-          aria-label="Progresso do cadastro"
-        />
-        <ol className="grid grid-cols-3 gap-2">
-          {etapas.map((etapa, index) => {
-            const feita = index < atual
-            const ativa = index === atual
-            return (
-              <li
-                key={etapa.title}
-                aria-current={ativa ? "step" : undefined}
-                className={cn(
-                  "flex items-center gap-2 text-xs",
-                  ativa ? "font-medium text-foreground" : "text-muted-foreground",
-                )}
-              >
-                <span
-                  className={cn(
-                    "flex size-5 shrink-0 items-center justify-center rounded-full border text-[10px]",
-                    (feita || ativa) && "border-primary bg-primary text-primary-foreground",
-                  )}
-                >
-                  {feita ? <Check className="size-3" /> : index + 1}
-                </span>
-                <span className="hidden truncate sm:inline">{etapa.title}</span>
-              </li>
-            )
-          })}
-        </ol>
-      </div>
-
-      <p className="text-sm text-muted-foreground">{etapas[atual].description}</p>
-
       {atual === 0 && <CamposIdentificacao valores={valores} set={set} />}
       {atual === 1 && <CamposClassificacao valores={valores} set={set} />}
       {atual === 2 && (
@@ -175,6 +141,7 @@ function NovoAtivoForm({ onCriado }: { onCriado: (id: string) => void }) {
             fonte={fontePessoasAtivas}
             value={valores.steward_id}
             onChange={set("steward_id")}
+            placeholder="Digite o nome ou o e-mail"
             descricao={papelDescricao.Steward}
           />
           <BuscaField
@@ -183,11 +150,55 @@ function NovoAtivoForm({ onCriado }: { onCriado: (id: string) => void }) {
             fonte={fontePessoasAtivas}
             value={valores.responsavel_tecnico_id}
             onChange={set("responsavel_tecnico_id")}
+            placeholder="Digite o nome ou o e-mail"
             descricao={papelDescricao.Responsavel_Tecnico}
           />
         </>
       )}
     </FormularioModal>
+  )
+}
+
+interface EtapasProps {
+  atual: number
+  onIr: (etapa: number) => void
+  desabilitadas: boolean
+}
+
+/** Onde a pessoa está no cadastro. O nome de cada etapa leva a ela. */
+function Etapas({ atual, onIr, desabilitadas }: EtapasProps) {
+  return (
+    <>
+      <ol className="grid grid-cols-3 gap-2">
+        {etapas.map(({ title }, i) => (
+          <li key={title}>
+            <button
+              type="button"
+              aria-current={i === atual ? "step" : undefined}
+              disabled={desabilitadas}
+              onClick={() => onIr(i)}
+              className={cn(
+                "grid w-full cursor-pointer gap-2 rounded-sm pb-1 text-left text-xs transition-colors hover:text-foreground sm:text-sm",
+                i === atual ? "font-medium" : "text-muted-foreground",
+              )}
+            >
+              <span aria-hidden className="h-1 overflow-hidden rounded-full bg-border">
+                <span
+                  className={cn(
+                    "block h-full origin-left rounded-full bg-primary transition-[scale] duration-300",
+                    i > atual && "scale-x-0",
+                  )}
+                />
+              </span>
+              {title}
+            </button>
+          </li>
+        ))}
+      </ol>
+      <p className="sr-only" aria-live="polite">
+        Etapa {atual + 1} de {etapas.length}: {etapas[atual].title}
+      </p>
+    </>
   )
 }
 
@@ -203,9 +214,11 @@ export function NovoAtivoDialog() {
       </Button>
       <FormDialog aberto={aberto} onAbertoChange={setAberto} className="sm:max-w-2xl">
         <NovoAtivoForm
-          onCriado={(id) => {
+          onCriado={({ id, nome }) => {
             setAberto(false)
-            void navigate(`/catalogo-ativos/${id}?aba=questionario`)
+            void navigate(`/catalogo-ativos/${id}?aba=questionario`, {
+              state: { nome, situacao: "Rascunho" },
+            })
           }}
         />
       </FormDialog>
