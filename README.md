@@ -7,9 +7,43 @@ Interface web em **React + TypeScript + Vite** para o inventário, contextualiza
 ## Stack e Design System
 
 - **Core:** React, TypeScript e Vite (com linting via Oxlint — `.oxlintrc.json`)
-- **UI e Estilização:** Tailwind CSS e **shadcn/ui** (`components.json`), com tipografia Calibri (Carlito onde ela não está instalada), formulários no padrão *filled* e tokens semânticos de cor centralizados em `src/index.css` registrados via `@theme inline`.
+- **UI e Estilização:** Tailwind CSS e **shadcn/ui** (`components.json`), com tipografia **Gabarito** (títulos e botões) e **Source Sans 3** (texto), instaladas via `@fontsource-variable`, e tokens semânticos de cor centralizados em `src/index.css` registrados via `@theme inline`. Veja [Identidade visual](#identidade-visual).
 - **Roteamento e Sessão:** Configuração centralizada de rotas protegidas em `src/router.tsx` e contexto de autenticação em `src/contexts/` com renovação automática de sessão (*refresh token*).
 - **Infraestrutura e Deploy:** Containerização via `Dockerfile` e configuração de hospedagem no **Firebase Hosting** (`firebase.json` e `.firebaserc`).
+
+---
+
+## Identidade visual
+
+O nome Orion dá o tema da interface: as **Três Marias**, o cinturão da constelação, representam os três passos de governança de um ativo.
+
+| Estrela | Acende quando |
+| :--- | :--- |
+| **Owner** | O ativo tem um Owner com conta ativa |
+| **Questionário** | Todas as respostas exigidas foram salvas |
+| **Decisão** | O ativo foi aprovado ou teve o risco aceito e passou a Inventariado |
+
+As estrelas são usadas só com esse sentido e sempre com texto ao lado. Os componentes ficam em `src/components/marca/`, e a regra de cada passo, em `src/lib/andamento.ts`.
+
+**Cores.** Use os tokens de `src/index.css`, não valores fixos nas telas:
+
+| Token | Uso |
+| :--- | :--- |
+| `--tinta` (`#141b4d`) | Texto e base dos cinzas |
+| `--azul` (`#3f55f6`) | Ações e destaques sobre o branco |
+| `--luz` (`#fdf429`) | Ações e estrelas acesas sobre o azul |
+| `--tone-sucesso`, `--tone-atencao`, `--tone-perigo` | Estados, sempre acompanhados de texto |
+
+O atributo `data-tom="azul"` inverte as cores de uma área: fundo azul, texto branco e botões amarelos. Ele é usado no topo do Dashboard, do detalhe do ativo e da Ajuda, no login e nas telas de erro.
+
+**Componentes.** Antes de criar um novo, veja `src/components/common/`:
+
+- **Estrutura da página:** `PageHeader`, `Conteudo`, `Campo` (faixa azul) e `Secao`.
+- **Listas:** `DataTable`, usada com o hook `useListaPaginada`. No celular, cada linha vira um bloco.
+- **Formulários:** `FormDialog` com `useFormulario`, que pede confirmação antes de descartar o que foi preenchido. Use `EscolhaField` para poucas opções, `SelectField` para listas maiores e `BuscaField` para registros da API.
+- **Mensagens:** `avisar` e `alertar` (`src/lib/avisos.ts`) para avisos no topo, `ErroBanner` junto do que falhou, `ConfirmarDialog` para ações sem volta e `Mensagem` para listas vazias.
+
+**Movimento.** As animações usam apenas CSS e as transições de página do React Router, sem biblioteca adicional. Elas são desativadas quando o sistema operacional pede movimento reduzido.
 
 ---
 
@@ -58,14 +92,19 @@ frontend/
 ├── public/                # Arquivos estáticos públicos
 ├── src/
 │   ├── assets/            # Recursos visuais e estáticos da aplicação
-│   ├── components/        # Componentes de UI (shadcn/ui), header/sidebar, badges e modais
+│   ├── components/        # Componentes da interface
+│   │   ├── auth/          # Proteção de rotas por sessão e perfil
+│   │   ├── common/        # Componentes compartilhados entre as telas
+│   │   ├── layout/        # Menu lateral, cabeçalho e pendências
+│   │   ├── marca/         # Três Marias e constelação
+│   │   └── ui/            # Componentes base (shadcn/ui)
 │   ├── contexts/          # Contextos globais (autenticação e sessão com refresh automático)
 │   ├── hooks/             # Hooks customizados para consumo de dados da API
-│   ├── lib/               # Regras do questionário, filtros do catálogo, rótulos da auditoria e avisos
+│   ├── lib/               # Andamento do ativo, regras do questionário, filtros do catálogo, rótulos da auditoria e avisos
 │   ├── pages/             # Telas da aplicação (Login, Dashboard, Catálogo, Detalhe do Ativo, Responsáveis, Domínios, Modelos e Tecnologias, Auditoria, Minha Conta e Ajuda)
 │   ├── services/          # Camada de serviços e chamadas HTTP à API REST
 │   ├── types/             # Tipagens TypeScript (DTOs de Ativos, Decisões, Trilhas, IA e Responsáveis)
-│   ├── index.css          # Estilos globais, tipografia Calibri, padrão filled e tokens (--tone-*)
+│   ├── index.css          # Tokens de cor, tipografia, animações e estilos globais
 │   ├── main.tsx           # Ponto de entrada da aplicação React
 │   └── router.tsx         # Definição de rotas e proteção por perfil
 ├── .env.example           # Modelo de variáveis de ambiente necessárias
@@ -85,15 +124,15 @@ A interface adapta os elementos exibidos e protege as rotas (`src/router.tsx`) c
 | Rota | Módulo / Funcionalidade |
 | :--- | :--- |
 | `/login` | **Autenticação:** Login com e-mail e senha. Redireciona usuários já autenticados para `/` e devolve quem perdeu a sessão à tela em que estava. |
-| `/` | **Dashboard Executivo:** Indicadores gerais, criticidade operacional, filtro interativo por domínio, ativos recentes e distribuição das **Trilhas de Governança**. Os indicadores abrem o catálogo já filtrado. |
+| `/` | **Dashboard Executivo:** Quantos ativos em uso estão inventariados e o que falta aos demais, filtro por domínio, ativos da pessoa em andamento, ativos recentes e distribuição por criticidade, **Trilha de Governança** e domínio. Os indicadores abrem o catálogo já filtrado. |
 | `/catalogo-ativos` | **Catálogo de Ativos:** Listagem paginada com atalhos (meus ativos, sem Owner, questionário incompleto e aguardando decisão), filtros (busca, domínio, situação, criticidade, trilha, pessoa e papel, uso de cloud) guardados na URL e modal em etapas para cadastro de novo ativo. |
 | `/catalogo-ativos/:id` | **Detalhe e Governança do Ativo:** Progresso e próximo passo, dados do ativo em abas, edição, descontinuação e remoção (`Admin`), vinculação de papéis (*Owner*, *Steward*, *Responsável Técnico* e *Consumidor*), preenchimento da contextualização (com salvamento de rascunho e **sugestão assistida por IA + card de recomendação**), consulta da trilha de enquadramento (definida por `Admin`) e histórico imutável de decisões. |
 | `/responsaveis` | **Responsáveis e Usuários:** Consulta de colaboradores e modal de cadastro/edição (restrito a `Admin`) para registrar pessoas que podem acessar o sistema (com credenciais e perfil `Admin` ou `Usuario`) e assumir papéis nos ativos, além de ativação/inativação com aviso dos ativos que ficarão sem *Owner*. |
 | `/dominios` | **Domínios Organizacionais (Admin):** Criação, edição e remoção de domínios/áreas de negócio vinculados a um *Owner*. |
 | `/modelos-tecnologias` | **Modelos e Tecnologias (Admin):** Catálogo de modelos fundacionais (situação, restrições de uso, vigência e revisão) e de tecnologias. |
-| `/auditoria` | **Trilha de Auditoria (Admin):** Consulta paginada dos registros imutáveis de criação, alteração e remoção no sistema, com filtros por tipo, usuário e período e comparação do antes e depois. |
+| `/auditoria` | **Trilha de Auditoria (Admin):** Consulta paginada dos registros imutáveis de criação, alteração e remoção no sistema, agrupados por dia, com filtros por tipo, usuário e período (com atalhos de 7 e 30 dias) e comparação do antes e depois. |
 | `/minha-conta` | **Minha Conta:** Dados da pessoa autenticada e troca de senha. |
-| `/ajuda` | **Ajuda:** Orientações de uso da plataforma. |
+| `/ajuda` | **Ajuda:** O caminho do ativo, de Rascunho a Inventariado, e orientações por assunto. |
 
 ### Fluxos em Modais
 - **Cadastro e Edição:** Modais para cadastrar novos ativos em `/catalogo-ativos`, registrar ou editar colaboradores/usuários em `/responsaveis` (fluxo `Admin`) e gerenciar áreas de negócio em `/dominios`.
