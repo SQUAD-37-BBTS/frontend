@@ -1,7 +1,6 @@
 import { useState } from "react"
 import { Link } from "react-router"
 import { Bell } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -29,15 +28,15 @@ export function PendenciasMenu() {
             variant="ghost"
             size="icon"
             aria-label={pendencias.length ? "Pendências (há itens)" : "Pendências"}
-            className="relative hover:bg-white/15 hover:text-primary-foreground aria-expanded:bg-white/15 aria-expanded:text-primary-foreground"
+            className="relative"
           />
         }
       >
-        <Bell />
+        <Bell strokeWidth={1.75} />
         {pendencias.length > 0 && (
           <span
             aria-hidden
-            className="absolute top-1 right-1 size-2.5 rounded-full bg-[#FDF429] ring-2 ring-primary md:top-0.5 md:right-1"
+            className="acender absolute top-2 right-2 size-2.5 rounded-full bg-primary ring-2 ring-background"
           />
         )}
       </DropdownMenuTrigger>
@@ -47,18 +46,16 @@ export function PendenciasMenu() {
           {pendencias.map((p) => (
             <DropdownMenuItem
               key={p.rotulo}
-              className="justify-between gap-3 py-2"
-              render={<Link to={p.to} />}
+              className="justify-between gap-3"
+              render={<Link to={p.to} viewTransition />}
             >
               {p.rotulo}
-              <Badge variant="atencao" className="tabular-nums">
-                {p.total}
-              </Badge>
+              <strong className="font-heading font-semibold tabular-nums">{p.total}</strong>
             </DropdownMenuItem>
           ))}
         </DropdownMenuGroup>
         {pendencias.length === 0 && (
-          <p className="px-1.5 pb-2 text-sm text-muted-foreground">
+          <p className="px-2.5 pb-2.5 text-sm">
             {erro ?? (resumo ? "Nenhuma pendência no momento." : "Carregando...")}
           </p>
         )}
