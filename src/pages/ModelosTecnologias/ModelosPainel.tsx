@@ -1,17 +1,18 @@
 import { useState } from "react"
-import { Pencil, Plus, Trash2 } from "lucide-react"
+import { Pencil, Trash2 } from "lucide-react"
 import { BuscaField } from "@/components/common/BuscaField"
 import { ConfirmarDialog } from "@/components/common/ConfirmarDialog"
 import { DataTable, type Column } from "@/components/common/DataTable"
+import { EscolhaField } from "@/components/common/EscolhaField"
 import { FormDialog, FormularioModal } from "@/components/common/FormDialog"
 import { MenuDeAcoes } from "@/components/common/MenuDeAcoes"
-import { SelectField } from "@/components/common/SelectField"
+import { Pessoa } from "@/components/common/Pessoa"
 import { AreaTextoField, TextoField } from "@/components/common/TextoField"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { useFormulario } from "@/hooks/use-formulario"
 import { useListaPaginada } from "@/hooks/use-lista-paginada"
+import { useUltimo } from "@/hooks/use-ultimo"
 import {
   formatarDia,
   opcoesSituacaoModelo,
@@ -48,14 +49,18 @@ const columns: Column<ModeloFundacional>[] = [
       <Badge variant={situacaoModeloVariant[m.situacao]}>{situacaoModeloLabel[m.situacao]}</Badge>
     ),
   },
-  { id: "responsavel", header: "Responsável", cell: (m) => m.pessoa.nome },
+  { id: "responsavel", header: "Responsável", cell: (m) => <Pessoa nome={m.pessoa.nome} /> },
   {
     id: "revisao",
     header: "Próxima revisão",
     cell: (m) => (
-      <span className="flex flex-wrap items-center gap-2">
+      <span className="grid gap-0.5 tabular-nums">
         {formatarDia(m.proxima_revisao)}
-        {revisaoVencida(m) && <Badge variant="atencao">Vencida</Badge>}
+        {revisaoVencida(m) && (
+          <Badge variant="atencao" className="text-xs">
+            Vencida
+          </Badge>
+        )}
       </span>
     ),
   },
@@ -138,22 +143,23 @@ function ModeloForm({ modelo, onSalvo }: { modelo: ModeloFundacional | null; onS
           value={valores.modelo}
           onChange={set("modelo")}
         />
-        <TextoField
-          id="versao_variante"
-          label="Versão ou variante"
-          maxLength={100}
-          value={valores.versao_variante}
-          onChange={set("versao_variante")}
-        />
-        <SelectField
-          id="situacao"
-          label="Situação"
-          required
-          options={opcoesSituacaoModelo}
-          value={valores.situacao}
-          onChange={(v) => set("situacao")(v as SituacaoModelo)}
-        />
       </div>
+      <TextoField
+        id="versao_variante"
+        label="Versão ou variante"
+        maxLength={100}
+        placeholder="Ex.: 2.5 Flash"
+        value={valores.versao_variante}
+        onChange={set("versao_variante")}
+      />
+      <EscolhaField
+        id="situacao"
+        label="Situação"
+        required
+        options={opcoesSituacaoModelo}
+        value={valores.situacao}
+        onChange={(v) => set("situacao")(v as SituacaoModelo)}
+      />
       <BuscaField
         id="responsavel_id"
         label="Responsável"
@@ -192,40 +198,44 @@ function ModeloForm({ modelo, onSalvo }: { modelo: ModeloFundacional | null; onS
   )
 }
 
-export function ModelosPainel() {
+export interface PainelProps {
+  /** O botão de cadastro fica no topo da página. */
+  cadastrando: boolean
+  onCadastrandoChange: (aberto: boolean) => void
+}
+
+export function ModelosPainel({ cadastrando, onCadastrandoChange }: PainelProps) {
   const lista = useListaPaginada(listarModelos, "carregar os modelos", { filtros: FILTROS })
-  // "novo" abre o cadastro; um modelo abre a edição.
-  const [formulario, setFormulario] = useState<ModeloFundacional | "novo" | null>(null)
+  const [editando, setEditando] = useState<ModeloFundacional | null>(null)
   const [removendo, setRemovendo] = useState<ModeloFundacional | null>(null)
+  const noFormulario = useUltimo(cadastrando ? "novo" : editando)
+  const aRemover = useUltimo(removendo)
+  const fechar = () => {
+    onCadastrandoChange(false)
+    setEditando(null)
+  }
 
   return (
     <>
-      <div className="flex sm:justify-end">
-        <Button onClick={() => setFormulario("novo")}>
-          <Plus /> Novo modelo
-        </Button>
-      </div>
-
       <DataTable
         lista={lista}
         columns={columns}
         getRowId={(m) => m.id}
         searchPlaceholder="Pesquisar por fornecedor ou modelo"
         filtros={
-          <div className="w-full sm:max-w-56">
-            <SelectField
-              id="filtro-situacao"
-              label="Situação"
-              options={opcoesSituacaoModelo}
-              value={lista.filtros.situacao ?? ""}
-              onChange={(v) => lista.setFiltros({ situacao: v })}
-              opcaoVazia="Todas"
-            />
-          </div>
+          <EscolhaField
+            id="filtro-situacao"
+            label="Situação"
+            options={opcoesSituacaoModelo}
+            value={lista.filtros.situacao ?? ""}
+            onChange={(v) => lista.setFiltros({ situacao: v })}
+            opcaoVazia="Todas"
+            className="sm:flex-row sm:items-center sm:gap-4"
+          />
         }
         acoes={(m) => (
           <MenuDeAcoes rotulo={`Ações de ${nomeDoModelo(m)}`}>
-            <DropdownMenuItem onClick={() => setFormulario(m)}>
+            <DropdownMenuItem onClick={() => setEditando(m)}>
               <Pencil /> Editar
             </DropdownMenuItem>
             <DropdownMenuItem variant="destructive" onClick={() => setRemovendo(m)}>
@@ -242,14 +252,14 @@ export function ModelosPainel() {
       />
 
       <FormDialog
-        aberto={formulario !== null}
-        onAbertoChange={(aberto) => !aberto && setFormulario(null)}
+        aberto={cadastrando || editando !== null}
+        onAbertoChange={(aberto) => !aberto && fechar()}
         className="sm:max-w-2xl"
       >
         <ModeloForm
-          modelo={formulario === "novo" ? null : formulario}
+          modelo={noFormulario === "novo" ? null : noFormulario}
           onSalvo={() => {
-            setFormulario(null)
+            fechar()
             lista.recarregar()
           }}
         />
@@ -259,8 +269,8 @@ export function ModelosPainel() {
         onFechar={() => setRemovendo(null)}
         titulo="Remover este modelo?"
         descricao={
-          removendo &&
-          `${nomeDoModelo(removendo)} deixará de ser opção no questionário. Os ativos que já o declararam mantêm a resposta. Se ele só saiu de uso, prefira mudar a situação para Descontinuado.`
+          aRemover &&
+          `${nomeDoModelo(aRemover)} deixará de ser opção no questionário. Os ativos que já o declararam mantêm a resposta. Se ele só saiu de uso, prefira mudar a situação para Descontinuado.`
         }
         rotuloConfirmar="Remover"
         destrutivo

@@ -1,5 +1,5 @@
+import { EscolhaField } from "@/components/common/EscolhaField"
 import { FormDialog, FormularioModal } from "@/components/common/FormDialog"
-import { SelectField } from "@/components/common/SelectField"
 import { TextoField } from "@/components/common/TextoField"
 import { useFormulario } from "@/hooks/use-formulario"
 import { avisar } from "@/lib/avisos"
@@ -7,8 +7,16 @@ import { criarPessoa, editarPessoa } from "@/services/adminService"
 import type { PapelSistema, Pessoa } from "@/types"
 
 const papeisSistema = [
-  { value: "Usuario", label: "Usuário" },
-  { value: "Admin", label: "Admin" },
+  {
+    value: "Usuario",
+    label: "Usuário",
+    descricao: "Cadastra ativos e cuida daqueles em que tem um papel.",
+  },
+  {
+    value: "Admin",
+    label: "Admin",
+    descricao: "Gerencia pessoas, domínios, modelos e todos os ativos.",
+  },
 ]
 
 interface FormProps {
@@ -96,25 +104,23 @@ function PessoaForm({ pessoa, propriaConta, onSalvo }: FormProps) {
         onChange={set("email")}
         descricao={pessoa ? "É o e-mail usado para entrar no sistema." : undefined}
       />
-      <div className="grid gap-5 sm:grid-cols-2">
-        <TextoField
-          id="area"
-          label="Área"
-          maxLength={150}
-          placeholder="Ex.: Dados e IA"
-          value={valores.area}
-          onChange={set("area")}
-        />
-        <SelectField
-          id="papel_sistema"
-          label="Perfil no sistema"
-          options={papeisSistema}
-          value={valores.papel_sistema}
-          onChange={(v) => set("papel_sistema")(v as PapelSistema)}
-          disabled={propriaConta}
-          descricao={propriaConta ? "Só outro Admin pode alterar o seu perfil." : undefined}
-        />
-      </div>
+      <TextoField
+        id="area"
+        label="Área"
+        maxLength={150}
+        placeholder="Ex.: Dados e IA"
+        value={valores.area}
+        onChange={set("area")}
+      />
+      <EscolhaField
+        id="papel_sistema"
+        label="Perfil no sistema"
+        options={papeisSistema}
+        value={valores.papel_sistema}
+        onChange={(v) => set("papel_sistema")(v as PapelSistema)}
+        disabled={propriaConta}
+        descricao={propriaConta ? "Só outro Admin pode alterar o seu perfil." : undefined}
+      />
       {!pessoa && (
         <TextoField
           id="senha"

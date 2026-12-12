@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router"
 import { ConfirmarDialog } from "@/components/common/ConfirmarDialog"
+import { useUltimo } from "@/hooks/use-ultimo"
 import { avisar } from "@/lib/avisos"
 import { linkCatalogo } from "@/lib/catalogo"
 import { desativarPessoa } from "@/services/adminService"
@@ -20,6 +21,7 @@ interface Props {
 export function DesativarPessoaDialog({ pessoa, onFechar, onDesativada }: Props) {
   const [orfaos, setOrfaos] = useState<Ativo[] | "carregando" | "erro">("carregando")
   const [parcial, setParcial] = useState(false)
+  const mostrada = useUltimo(pessoa)
 
   useEffect(() => {
     if (!pessoa) return
@@ -56,8 +58,8 @@ export function DesativarPessoaDialog({ pessoa, onFechar, onDesativada }: Props)
       onFechar={onFechar}
       titulo="Desativar esta pessoa?"
       descricao={
-        pessoa &&
-        `${pessoa.nome} perderá o acesso ao sistema agora e não poderá receber novos papéis. O histórico é mantido, e um Admin pode reativar depois.`
+        mostrada &&
+        `${mostrada.nome} perderá o acesso ao sistema agora e não poderá receber novos papéis. O histórico é mantido, e um Admin pode reativar depois.`
       }
       rotuloConfirmar="Desativar"
       destrutivo
@@ -70,16 +72,16 @@ export function DesativarPessoaDialog({ pessoa, onFechar, onDesativada }: Props)
       }}
     >
       {orfaos === "carregando" ? (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="text-muted-foreground">
           Verificando os ativos desta pessoa...
         </p>
       ) : orfaos === "erro" ? (
-        <p className="rounded-lg bg-tone-atencao-fundo p-3 text-sm text-tone-atencao">
+        <p className="rounded-lg bg-tone-atencao-fundo px-4 py-3 text-tone-atencao">
           Não foi possível verificar quais ativos ficarão sem Owner.
         </p>
       ) : (
         orfaos.length > 0 && (
-          <div className="grid gap-2 rounded-lg bg-tone-atencao-fundo p-3 text-sm text-tone-atencao">
+          <div className="surgir grid gap-2 rounded-lg bg-tone-atencao-fundo px-4 py-3 text-tone-atencao">
             <p className="font-medium">
               {parcial ? "Entre outros, ficarão" : orfaos.length === 1 ? "Ficará" : "Ficarão"} sem
               Owner:

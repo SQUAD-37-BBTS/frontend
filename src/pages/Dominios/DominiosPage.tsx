@@ -6,12 +6,14 @@ import { ConfirmarDialog } from "@/components/common/ConfirmarDialog"
 import { DataTable, type Column } from "@/components/common/DataTable"
 import { FormDialog, FormularioModal } from "@/components/common/FormDialog"
 import { MenuDeAcoes } from "@/components/common/MenuDeAcoes"
-import { PageHeader } from "@/components/common/PageHeader"
+import { Conteudo, PageHeader } from "@/components/common/PageHeader"
+import { Pessoa } from "@/components/common/Pessoa"
 import { TextoField } from "@/components/common/TextoField"
 import { Button } from "@/components/ui/button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { useFormulario } from "@/hooks/use-formulario"
 import { useListaPaginada } from "@/hooks/use-lista-paginada"
+import { useUltimo } from "@/hooks/use-ultimo"
 import { avisar } from "@/lib/avisos"
 import { linkCatalogo } from "@/lib/catalogo"
 import {
@@ -25,7 +27,7 @@ import type { DominioCompleto } from "@/types"
 
 const columns: Column<DominioCompleto>[] = [
   { id: "nome", header: "Domínio", cell: (d) => <span className="font-medium">{d.nome}</span> },
-  { id: "owner", header: "Owner do domínio", cell: (d) => d.pessoa.nome },
+  { id: "owner", header: "Owner do domínio", cell: (d) => <Pessoa nome={d.pessoa.nome} /> },
   {
     id: "ativos",
     header: "Ativos",
@@ -33,12 +35,13 @@ const columns: Column<DominioCompleto>[] = [
       d._count.ativo ? (
         <Link
           to={linkCatalogo({ dominio_id: d.id })}
-          className="text-primary tabular-nums hover:underline"
+          viewTransition
+          className="rounded-sm text-primary tabular-nums underline decoration-current/35 underline-offset-4 hover:decoration-current"
         >
-          {d._count.ativo}
+          {d._count.ativo} ativo{d._count.ativo > 1 && "s"}
         </Link>
       ) : (
-        "0"
+        <span className="text-muted-foreground">Nenhum</span>
       ),
   },
 ]
@@ -100,12 +103,14 @@ export default function DominiosPage() {
   // "novo" abre o cadastro; um domínio abre a edição.
   const [formulario, setFormulario] = useState<DominioCompleto | "novo" | null>(null)
   const [removendo, setRemovendo] = useState<DominioCompleto | null>(null)
+  const noFormulario = useUltimo(formulario)
+  const aRemover = useUltimo(removendo)
 
   return (
-    <>
+    <Conteudo>
       <PageHeader
         title="Domínios"
-        description="Áreas de negócio que organizam os ativos e os indicadores da gestão."
+        description="Áreas de negócio que organizam os ativos e os indicadores do Dashboard."
         actions={
           <Button onClick={() => setFormulario("novo")}>
             <Plus /> Novo domínio
@@ -120,7 +125,9 @@ export default function DominiosPage() {
         searchPlaceholder="Pesquisar por nome"
         acoes={(d) => (
           <MenuDeAcoes rotulo={`Ações de ${d.nome}`}>
-            <DropdownMenuItem render={<Link to={linkCatalogo({ dominio_id: d.id })} />}>
+            <DropdownMenuItem
+              render={<Link to={linkCatalogo({ dominio_id: d.id })} viewTransition />}
+            >
               <Library /> Ver ativos
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setFormulario(d)}>
@@ -144,10 +151,9 @@ export default function DominiosPage() {
       <FormDialog
         aberto={formulario !== null}
         onAbertoChange={(aberto) => !aberto && setFormulario(null)}
-        className="sm:max-w-md"
       >
         <DominioForm
-          dominio={formulario === "novo" ? null : formulario}
+          dominio={noFormulario === "novo" ? null : noFormulario}
           onSalvo={() => {
             setFormulario(null)
             lista.recarregar()
@@ -158,7 +164,7 @@ export default function DominiosPage() {
         aberto={removendo !== null}
         onFechar={() => setRemovendo(null)}
         titulo="Remover este domínio?"
-        descricao={removendo && `"${removendo.nome}" deixará de existir. Não é possível desfazer.`}
+        descricao={`"${aRemover?.nome}" deixará de existir. Não é possível desfazer.`}
         rotuloConfirmar="Remover"
         errosPorStatus={{ 409: "Há ativos vinculados a este domínio. Mova-os antes de remover." }}
         destrutivo
@@ -169,6 +175,6 @@ export default function DominiosPage() {
           lista.recarregar()
         }}
       />
-    </>
+    </Conteudo>
   )
 }

@@ -1,14 +1,14 @@
 import { useState } from "react"
-import { Pencil, Plus, Trash2 } from "lucide-react"
+import { Pencil, Trash2 } from "lucide-react"
 import { ConfirmarDialog } from "@/components/common/ConfirmarDialog"
 import { DataTable, type Column } from "@/components/common/DataTable"
 import { FormDialog, FormularioModal } from "@/components/common/FormDialog"
 import { MenuDeAcoes } from "@/components/common/MenuDeAcoes"
 import { TextoField } from "@/components/common/TextoField"
-import { Button } from "@/components/ui/button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { useFormulario } from "@/hooks/use-formulario"
 import { useListaPaginada } from "@/hooks/use-lista-paginada"
+import { useUltimo } from "@/hooks/use-ultimo"
 import { avisar } from "@/lib/avisos"
 import {
   criarTecnologia,
@@ -17,6 +17,7 @@ import {
   removerTecnologia,
 } from "@/services/adminService"
 import type { Tecnologia } from "@/types"
+import type { PainelProps } from "./ModelosPainel"
 
 const columns: Column<Tecnologia>[] = [
   {
@@ -85,20 +86,19 @@ function TecnologiaForm({ tecnologia, onSalvo }: FormProps) {
   )
 }
 
-export function TecnologiasPainel() {
+export function TecnologiasPainel({ cadastrando, onCadastrandoChange }: PainelProps) {
   const lista = useListaPaginada(listarTecnologias, "carregar as tecnologias")
-  // "nova" abre o cadastro; uma tecnologia abre a edição.
-  const [formulario, setFormulario] = useState<Tecnologia | "nova" | null>(null)
+  const [editando, setEditando] = useState<Tecnologia | null>(null)
   const [removendo, setRemovendo] = useState<Tecnologia | null>(null)
+  const noFormulario = useUltimo(cadastrando ? "nova" : editando)
+  const aRemover = useUltimo(removendo)
+  const fechar = () => {
+    onCadastrandoChange(false)
+    setEditando(null)
+  }
 
   return (
     <>
-      <div className="flex sm:justify-end">
-        <Button onClick={() => setFormulario("nova")}>
-          <Plus /> Nova tecnologia
-        </Button>
-      </div>
-
       <DataTable
         lista={lista}
         columns={columns}
@@ -106,7 +106,7 @@ export function TecnologiasPainel() {
         searchPlaceholder="Pesquisar por nome ou fornecedor"
         acoes={(t) => (
           <MenuDeAcoes rotulo={`Ações de ${t.nome_tec}`}>
-            <DropdownMenuItem onClick={() => setFormulario(t)}>
+            <DropdownMenuItem onClick={() => setEditando(t)}>
               <Pencil /> Editar
             </DropdownMenuItem>
             <DropdownMenuItem variant="destructive" onClick={() => setRemovendo(t)}>
@@ -121,14 +121,13 @@ export function TecnologiasPainel() {
       />
 
       <FormDialog
-        aberto={formulario !== null}
-        onAbertoChange={(aberto) => !aberto && setFormulario(null)}
-        className="sm:max-w-md"
+        aberto={cadastrando || editando !== null}
+        onAbertoChange={(aberto) => !aberto && fechar()}
       >
         <TecnologiaForm
-          tecnologia={formulario === "nova" ? null : formulario}
+          tecnologia={noFormulario === "nova" ? null : noFormulario}
           onSalvo={() => {
-            setFormulario(null)
+            fechar()
             lista.recarregar()
           }}
         />
@@ -137,7 +136,7 @@ export function TecnologiasPainel() {
         aberto={removendo !== null}
         onFechar={() => setRemovendo(null)}
         titulo="Remover esta tecnologia?"
-        descricao={removendo && `"${removendo.nome_tec}" sairá do catálogo. Não é possível desfazer.`}
+        descricao={`"${aRemover?.nome_tec}" sairá do catálogo. Não é possível desfazer.`}
         rotuloConfirmar="Remover"
         destrutivo
         onConfirmar={async () => {
