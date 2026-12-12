@@ -6,6 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { useUltimo } from "@/hooks/use-ultimo"
 import { formatarData } from "@/lib/ativos"
 import {
   mudancasDe,
@@ -28,66 +29,88 @@ interface Props {
 
 /** O que mudou em um registro, campo a campo. */
 export function AlteracaoDialog({ log, onFechar }: Props) {
+  const mostrado = useUltimo(log)
   return (
     <Dialog open={log !== null} onOpenChange={(aberto) => !aberto && onFechar()}>
-      <DialogContent className="flex max-h-[90svh] flex-col sm:max-w-2xl">
-        {log && <Conteudo log={log} />}
+      <DialogContent className="overflow-hidden sm:max-w-3xl">
+        {mostrado && <Mudancas log={mostrado} />}
       </DialogContent>
     </Dialog>
   )
 }
 
-function Conteudo({ log }: { log: LogAuditoria }) {
+function Mudancas({ log }: { log: LogAuditoria }) {
   const operacao = operacaoDe(log)
   const mudancas = mudancasDe(log)
   const compara = operacao === "Alteração"
+  const tipo = (tabelaLabel[log.tabela_afetada] ?? log.tabela_afetada).toLowerCase()
+  const colunas = compara ? "sm:grid-cols-[2fr_3fr_3fr]" : "sm:grid-cols-[2fr_6fr]"
 
   return (
     <>
-      <DialogHeader className="pr-8">
-        <DialogTitle>
-          {operacao}: {(tabelaLabel[log.tabela_afetada] ?? log.tabela_afetada).toLowerCase()}
-        </DialogTitle>
+      <DialogHeader className="pr-10">
+        <DialogTitle>{nomeDoRegistro(log)}</DialogTitle>
         <DialogDescription>
-          {nomeDoRegistro(log)} · {log.pessoa.nome} em {formatarData(log.data_alteracao)}
+          {operacao} de {tipo} por {log.pessoa.nome}, em {formatarData(log.data_alteracao)}.
         </DialogDescription>
       </DialogHeader>
 
-      <div className="-mx-4 min-h-0 overflow-y-auto px-4">
+      <div
+        // Sem botões dentro, a área que rola precisa do foco para o teclado.
+        tabIndex={0}
+        role="region"
+        aria-label="Campos alterados"
+        className="-mx-5 min-h-0 overflow-y-auto overscroll-contain px-5 pb-1 -outline-offset-2 sm:-mx-7 sm:px-7"
+      >
         {log.motivo && (
-          <p className="mb-4 text-sm">
+          <p className="mb-5 rounded-lg bg-muted px-4 py-3">
             <span className="text-muted-foreground">Motivo:</span> {log.motivo}
           </p>
         )}
         {mudancas.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-muted-foreground">
             Salvo sem mudança nos campos exibidos no sistema.
           </p>
         ) : (
-          <dl className="divide-y text-sm">
-            {mudancas.map((m) => (
+          <>
+            {compara && (
               <div
-                key={m.campo}
+                aria-hidden
                 className={cn(
-                  "grid gap-x-4 gap-y-1 py-3",
-                  compara ? "sm:grid-cols-[1fr_1.2fr_1.2fr]" : "sm:grid-cols-[1fr_2.4fr]",
+                  "sticky top-0 hidden gap-x-6 border-b border-input bg-popover pb-2 text-xs text-muted-foreground sm:grid",
+                  colunas,
                 )}
               >
-                <dt className="font-medium">{m.rotulo}</dt>
-                {operacao !== "Criação" && (
-                  <Valor mudanca={m} lado="antes" rotulo={compara ? "Antes" : undefined} log={log} />
-                )}
-                {operacao !== "Remoção" && (
-                  <Valor
-                    mudanca={m}
-                    lado="depois"
-                    rotulo={compara ? "Depois" : undefined}
-                    log={log}
-                  />
-                )}
+                <span className="col-start-2">Antes</span>
+                <span>Depois</span>
               </div>
-            ))}
-          </dl>
+            )}
+            <dl className="divide-y">
+              {mudancas.map((m) => (
+                <div key={m.campo} className={cn("grid gap-x-6 gap-y-2 py-3.5", colunas)}>
+                  <dt className={cn("text-muted-foreground", compara && "max-sm:font-medium max-sm:text-foreground")}>
+                    {m.rotulo}
+                  </dt>
+                  {operacao !== "Criação" && (
+                    <Valor
+                      mudanca={m}
+                      lado="antes"
+                      rotulo={compara ? "Antes" : undefined}
+                      log={log}
+                    />
+                  )}
+                  {operacao !== "Remoção" && (
+                    <Valor
+                      mudanca={m}
+                      lado="depois"
+                      rotulo={compara ? "Depois" : undefined}
+                      log={log}
+                    />
+                  )}
+                </div>
+              ))}
+            </dl>
+          </>
         )}
       </div>
     </>
@@ -106,8 +129,16 @@ function Valor({ mudanca, lado, rotulo, log }: ValorProps) {
   const valor = mudanca[lado]
   const tipo = referencias[mudanca.campo]
   return (
-    <dd className="min-w-0 break-words whitespace-pre-line">
-      {rotulo && <span className="block text-xs text-muted-foreground">{rotulo}</span>}
+    <dd
+      className={cn(
+        "min-w-0 break-words whitespace-pre-line",
+        rotulo && (lado === "depois" ? "font-medium" : "text-muted-foreground"),
+      )}
+    >
+      {/* A partir de 640 px, o título da coluna já diz qual é o lado. */}
+      {rotulo && (
+        <span className="block text-xs font-normal text-muted-foreground sm:sr-only">{rotulo}</span>
+      )}
       {tipo === "ativo" ? (
         (log.ativo?.nome ?? "Ativo removido")
       ) : tipo && typeof valor === "string" ? (
