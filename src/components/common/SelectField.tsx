@@ -23,10 +23,11 @@ interface SelectFieldProps {
   placeholder?: string
   disabled?: boolean
   descricao?: string
-  /** Nome da opção que desfaz a escolha (ex.: "Não respondido"). Sem ela, o campo não volta a vazio. */
+  /** Nome da opção que desfaz a escolha (ex.: "Todos"). Sem ela, o campo não volta a vazio. */
   opcaoVazia?: string
 }
 
+/** Escolha em uma lista suspensa. Para até umas seis opções curtas, use `EscolhaField`. */
 export function SelectField({
   id,
   label,
@@ -51,15 +52,13 @@ export function SelectField({
         onValueChange={(v) => onChange(v ?? "")}
         disabled={disabled}
       >
-        <SelectTrigger id={id} className="w-full">
+        <SelectTrigger id={id}>
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
-        <SelectContent alignItemWithTrigger={false}>
+        <SelectContent>
           {opcaoVazia && value && (
             <>
-              <SelectItem value={null} className="text-muted-foreground">
-                {opcaoVazia}
-              </SelectItem>
+              <SelectItem value={null}>{opcaoVazia}</SelectItem>
               <SelectSeparator />
             </>
           )}
@@ -70,7 +69,7 @@ export function SelectField({
           ))}
         </SelectContent>
       </Select>
-      {descricao && <FieldDescription className="text-xs">{descricao}</FieldDescription>}
+      {descricao && <FieldDescription>{descricao}</FieldDescription>}
     </Field>
   )
 }

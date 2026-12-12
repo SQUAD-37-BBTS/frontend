@@ -1,15 +1,12 @@
-import { Loader2 } from "lucide-react"
-import logo from "@/assets/icon-bb.svg"
+import { Carregando } from "@/components/marca/Cinturao"
 
 /** Tela inteira enquanto a sessão ou a primeira página carregam. */
 export function TelaDeCarregamento() {
   return (
-    <div
-      role="status"
-      className="flex min-h-svh flex-col items-center justify-center gap-4 bg-white"
-    >
-      <img src={logo} alt="BBTS Orion" className="h-[72px] w-auto" />
-      <Loader2 className="size-8 animate-spin text-primary" />
+    <div role="status" className="flex min-h-svh items-center justify-center">
+      <span className="surgir [animation-delay:0.15s]">
+        <Carregando className="h-20 w-28 text-primary" />
+      </span>
       <span className="sr-only">Carregando...</span>
     </div>
   )

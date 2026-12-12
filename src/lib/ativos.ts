@@ -15,13 +15,6 @@ export const situacaoVariant: Record<SituacaoAtivo, Tom> = {
   Descontinuado: "outline",
 }
 
-export const criticidadeVariant: Record<Criticidade, Tom> = {
-  Baixa: "neutro",
-  Media: "info",
-  Alta: "atencao",
-  Critica: "perigo",
-}
-
 export const criticidadeLabel: Record<Criticidade, string> = {
   Baixa: "Baixa",
   Media: "Média",

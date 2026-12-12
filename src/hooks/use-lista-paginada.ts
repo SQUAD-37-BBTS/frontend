@@ -44,7 +44,7 @@ export function useListaPaginada<T, F extends string = never>(
 
   /** Altera o endereço; valor vazio remove o parâmetro. Volta à primeira página. */
   const atualizar = useCallback(
-    (mudancas: Record<string, string | undefined>) =>
+    (mudancas: Record<string, string | undefined>, aoTopo = false) =>
       setParams(
         (atuais) => {
           const novos = new URLSearchParams(atuais)
@@ -55,7 +55,7 @@ export function useListaPaginada<T, F extends string = never>(
           }
           return novos
         },
-        { replace: true },
+        { replace: true, preventScrollReset: !aoTopo },
       ),
     [setParams],
   )
@@ -79,8 +79,9 @@ export function useListaPaginada<T, F extends string = never>(
     setBusca(termo)
   }, [termo])
 
+  // Página nova começa do início da lista.
   const setPagina = useCallback(
-    (p: number) => atualizar({ pagina: p > 1 ? String(p) : undefined }),
+    (p: number) => atualizar({ pagina: p > 1 ? String(p) : undefined }, true),
     [atualizar],
   )
 

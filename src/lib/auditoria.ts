@@ -40,6 +40,26 @@ export function nomeDoRegistro(log: LogAuditoria) {
   return typeof nome === "string" ? nome : "ativo_id" in v ? "Ativo removido" : "—"
 }
 
+const semHora = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+
+/** "Hoje", "Ontem" ou a data por extenso, no fuso de quem consulta. */
+export function diaDoRegistro(log: LogAuditoria) {
+  const data = new Date(log.data_alteracao)
+  // Arredonda porque um dia de mudança de horário não tem 24 horas.
+  const dias = Math.round((semHora(new Date()) - semHora(data)) / 86_400_000)
+  if (dias === 0) return "Hoje"
+  if (dias === 1) return "Ontem"
+  return data.toLocaleDateString("pt-BR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  })
+}
+
+export const horaDoRegistro = (log: LogAuditoria) =>
+  new Date(log.data_alteracao).toLocaleTimeString("pt-BR", { timeStyle: "short" })
+
 const campoLabel: Record<string, string> = {
   nome: "Nome",
   tipo_componente: "Tipo de componente",

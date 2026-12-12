@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react"
 import { AlertDialog } from "@base-ui/react/alert-dialog"
-import { Loader2 } from "lucide-react"
 import { ErroBanner } from "@/components/common/ErroBanner"
+import { Carregando } from "@/components/marca/Cinturao"
 import { Button } from "@/components/ui/button"
 import {
   DialogContent,
@@ -68,7 +68,7 @@ export function ConfirmarDialog({
         onFechar()
       }}
     >
-      <DialogContent showCloseButton={false} className="sm:max-w-md">
+      <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>{titulo}</DialogTitle>
           <DialogDescription>{descricao}</DialogDescription>
@@ -84,7 +84,7 @@ export function ConfirmarDialog({
             disabled={enviando || bloqueado}
             onClick={() => void confirmar()}
           >
-            {enviando && <Loader2 className="animate-spin" />} {rotuloConfirmar}
+            {enviando && <Carregando />} {rotuloConfirmar}
           </Button>
         </DialogFooter>
       </DialogContent>

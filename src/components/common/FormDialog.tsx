@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState, type FormEvent, type ReactNode } from "react"
-import { Check, Loader2 } from "lucide-react"
 import { ConfirmarDialog } from "@/components/common/ConfirmarDialog"
+import { ErroBanner } from "@/components/common/ErroBanner"
+import { Carregando } from "@/components/marca/Cinturao"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -38,9 +39,7 @@ export function FormDialog({ aberto, onAbertoChange, className, children }: Form
 
   return (
     <Dialog open={aberto} onOpenChange={(abrir) => (abrir ? onAbertoChange(true) : cancelar())}>
-      <DialogContent
-        className={cn("flex max-h-[90svh] flex-col overflow-hidden sm:max-w-lg", className)}
-      >
+      <DialogContent className={cn("overflow-hidden sm:max-w-xl", className)}>
         <FormDialogContext value={contexto}>{children}</FormDialogContext>
         <ConfirmarDialog
           aberto={descartando}
@@ -60,6 +59,8 @@ export function FormDialog({ aberto, onAbertoChange, className, children }: Form
 interface FormularioModalProps {
   titulo: string
   descricao?: ReactNode
+  /** Entre o título e os campos (ex.: etapas). */
+  topo?: ReactNode
   onEnviar: () => void
   onCancelar: () => void
   enviando: boolean
@@ -75,6 +76,7 @@ interface FormularioModalProps {
 export function FormularioModal({
   titulo,
   descricao,
+  topo,
   onEnviar,
   onCancelar,
   enviando,
@@ -86,7 +88,7 @@ export function FormularioModal({
 }: FormularioModalProps) {
   return (
     <form
-      className="flex min-h-0 flex-col gap-4"
+      className="flex min-h-0 flex-col gap-5"
       onSubmit={(event: FormEvent) => {
         event.preventDefault()
         // Formulários em portal propagam o envio pela árvore do React.
@@ -94,16 +96,15 @@ export function FormularioModal({
         onEnviar()
       }}
     >
-      <DialogHeader className="pr-8">
+      <DialogHeader className="pr-10">
         <DialogTitle>{titulo}</DialogTitle>
         {descricao && <DialogDescription>{descricao}</DialogDescription>}
       </DialogHeader>
-      <div className="-mx-4 grid min-h-0 gap-5 overflow-y-auto px-4 pb-1">{children}</div>
-      {erro && (
-        <p role="alert" className="text-sm text-destructive">
-          {erro}
-        </p>
-      )}
+      {topo}
+      <div className="-mx-5 grid min-h-0 gap-5 overflow-y-auto overscroll-contain px-5 py-1 sm:-mx-7 sm:px-7">
+        {children}
+      </div>
+      {erro && <ErroBanner mensagem={erro} />}
       <DialogFooter>
         {rodape ?? (
           <>
@@ -111,7 +112,7 @@ export function FormularioModal({
               Cancelar
             </Button>
             <Button type="submit" disabled={enviando || bloqueado}>
-              {enviando ? <Loader2 className="animate-spin" /> : <Check />} {rotuloEnviar}
+              {enviando && <Carregando />} {rotuloEnviar}
             </Button>
           </>
         )}

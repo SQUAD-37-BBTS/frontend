@@ -2,8 +2,10 @@ import { useEffect, useState } from "react"
 import { Combobox } from "@base-ui/react/combobox"
 import { Check, ChevronDown, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { itemBase, popupBase } from "@/components/ui/dropdown-menu"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { cn } from "@/lib/utils"
 import type { FonteDeOpcoes, OpcaoBusca } from "@/services/opcoes"
 
 interface BuscaFieldProps<T> {
@@ -113,7 +115,7 @@ export function BuscaField<T>({
         disabled={disabled}
       >
         <Combobox.InputGroup className="relative">
-          <Combobox.Input id={id} placeholder={placeholder} render={<Input className="pr-17" />} />
+          <Combobox.Input id={id} placeholder={placeholder} render={<Input className="pr-20" />} />
           <div className="absolute inset-y-0 right-1 flex items-center">
             <Combobox.Clear
               render={<Button variant="ghost" size="icon-sm" aria-label={`Limpar ${label}`} />}
@@ -123,26 +125,31 @@ export function BuscaField<T>({
             <Combobox.Trigger
               render={<Button variant="ghost" size="icon-sm" aria-label={`Abrir opções de ${label}`} />}
             >
-              <ChevronDown />
+              <ChevronDown className="transition-transform duration-200 in-data-popup-open:rotate-180" />
             </Combobox.Trigger>
           </div>
         </Combobox.InputGroup>
         <Combobox.Portal>
-          <Combobox.Positioner sideOffset={4} className="isolate z-50">
-            <Combobox.Popup className="max-h-[min(20rem,var(--available-height))] w-(--anchor-width) min-w-56 overflow-y-auto rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10">
-              <Combobox.Status className="px-3 py-2 text-xs text-muted-foreground empty:hidden">
+          <Combobox.Positioner sideOffset={6} className="isolate z-50 outline-none">
+            <Combobox.Popup
+              className={cn(
+                popupBase,
+                "max-h-[min(20rem,var(--available-height))] w-(--anchor-width) min-w-56",
+              )}
+            >
+              <Combobox.Status className="px-4 pt-3 pb-2 text-xs text-muted-foreground empty:hidden">
                 {status}
               </Combobox.Status>
-              <Combobox.List className="p-1 empty:hidden">
+              <Combobox.List className="p-1.5 empty:hidden">
                 {(opcao: OpcaoBusca<T>) => (
                   <Combobox.Item
                     key={opcao.value}
                     value={opcao}
-                    className="flex cursor-default items-center gap-2 rounded-md py-2 pr-2 pl-2 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+                    className={cn(itemBase, "data-selected:font-medium")}
                   >
                     <span className="min-w-0 flex-1 break-words">{opcao.label}</span>
-                    <Combobox.ItemIndicator>
-                      <Check className="size-4" />
+                    <Combobox.ItemIndicator className="text-primary">
+                      <Check />
                     </Combobox.ItemIndicator>
                   </Combobox.Item>
                 )}
@@ -151,7 +158,7 @@ export function BuscaField<T>({
           </Combobox.Positioner>
         </Combobox.Portal>
       </Combobox.Root>
-      {descricao && <FieldDescription className="text-xs">{descricao}</FieldDescription>}
+      {descricao && <FieldDescription>{descricao}</FieldDescription>}
     </Field>
   )
 }

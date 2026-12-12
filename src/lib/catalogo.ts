@@ -14,6 +14,10 @@ export const FILTROS_CATALOGO = [
   "sem_questionario",
 ] as const
 
+export type FiltroCatalogo = (typeof FILTROS_CATALOGO)[number]
+/** Filtros como estão no endereço: sempre texto. */
+export type FiltrosDoEndereco = Partial<Record<FiltroCatalogo, string>>
+
 /** Endereço do catálogo com filtros aplicados (os mesmos nomes da API). */
 export function linkCatalogo(filtros: FiltrosAtivos = {}) {
   const params = new URLSearchParams()

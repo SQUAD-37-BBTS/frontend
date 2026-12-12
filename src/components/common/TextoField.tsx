@@ -25,7 +25,7 @@ function Campo({
         {required && <span className="text-destructive">*</span>}
       </FieldLabel>
       {children}
-      {descricao && <FieldDescription className="text-xs">{descricao}</FieldDescription>}
+      {descricao && <FieldDescription>{descricao}</FieldDescription>}
     </Field>
   )
 }
