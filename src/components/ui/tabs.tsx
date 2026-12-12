@@ -5,19 +5,23 @@ function Tabs({ className, ...props }: TabsPrimitive.Root.Props) {
   return (
     <TabsPrimitive.Root
       data-slot="tabs"
-      className={cn("flex flex-col gap-4", className)}
+      className={cn("flex flex-col gap-6", className)}
       {...props}
     />
   )
 }
 
-function TabsList({ className, ...props }: TabsPrimitive.List.Props) {
+function TabsList({ className, children, ...props }: TabsPrimitive.List.Props) {
   return (
     <TabsPrimitive.List
       data-slot="tabs-list"
-      className={cn("flex gap-1 overflow-x-auto border-b", className)}
+      className={cn("no-scrollbar relative flex gap-6 overflow-x-auto border-b", className)}
       {...props}
-    />
+    >
+      {children}
+      {/* Desliza até a aba ativa. */}
+      <TabsPrimitive.Indicator className="absolute bottom-0 left-0 h-[3px] w-(--active-tab-width) translate-x-(--active-tab-left) rounded-t-full bg-primary transition-[translate,width] duration-300" />
+    </TabsPrimitive.List>
   )
 }
 
@@ -26,7 +30,7 @@ function TabsTab({ className, ...props }: TabsPrimitive.Tab.Props) {
     <TabsPrimitive.Tab
       data-slot="tabs-tab"
       className={cn(
-        "-mb-px flex h-10 shrink-0 items-center gap-2 border-b-2 border-transparent px-2 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none select-none sm:px-3 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset data-active:border-primary data-active:text-foreground",
+        "flex h-12 shrink-0 cursor-pointer items-center gap-2 rounded-t-md font-heading text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors select-none hover:text-foreground focus-visible:-outline-offset-2 data-active:text-foreground",
         className
       )}
       {...props}
@@ -38,7 +42,7 @@ function TabsPanel({ className, ...props }: TabsPrimitive.Panel.Props) {
   return (
     <TabsPrimitive.Panel
       data-slot="tabs-panel"
-      className={cn("outline-none", className)}
+      className={cn("rounded-md focus-visible:outline-offset-8", className)}
       {...props}
     />
   )
